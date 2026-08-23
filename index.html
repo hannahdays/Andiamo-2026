@@ -70,7 +70,7 @@
   .tabpanel.active{ display:block; }
   @keyframes fade{ from{opacity:0; transform:translateY(3px);} to{opacity:1; transform:translateY(0);} }
 
-  h2.section{ font-size:11.5px; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-soft); font-weight:700; margin:22px 0 10px 0; }
+  h2.section{ font-size:11.5px; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-soft); font-weight:700; margin:16px 0 8px 0; }
   h2.section:first-child{ margin-top:0; }
 
   .kpi-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
@@ -206,11 +206,9 @@
     <div class="lbl">Patrimonio Neto</div>
     <div class="amount num" id="hdrAmount">$0</div>
     <div class="delta num" id="hdrDelta"></div>
-    <div class="updated" id="hdrUpdated">—</div>
   </div>
   <div class="stackbar">
     <div class="stackbar-track" id="stackbarTrack"></div>
-    <div class="stackbar-legend" id="stackbarLegend"></div>
   </div>
   <div class="tabbar" id="tabbar">
     <button class="tabbtn active" data-tab="resumen">Resumen</button>
@@ -399,6 +397,7 @@
 <script>
 /* ================= DATA (esta semana) ================= */
 const TODAY_KEY = "2026-08-13";
+const TODAY_SHORT = "13 ago";
 
 const summary = { net_liquidation: 13144.76, total_cash_value: 45.81, gross_position_value: 13098.95, buying_power: 39480.08 };
 
@@ -631,7 +630,6 @@ const netWorth = investingTotal + dpfTotal + savingsTotal - ccTotal + brisaNet;
 /* ================= HEADER ================= */
 document.getElementById("hdrAmount").textContent = (netWorth<0?"-":"") + fmtMoney0(netWorth);
 document.getElementById("hdrAmount").style.color = netWorth<0 ? "#FF9A9E" : "#fff";
-document.getElementById("hdrUpdated").textContent = "Actualizado 13 de agosto, 2026";
 
 (function drawStackbar(){
   const cats = [
@@ -641,8 +639,6 @@ document.getElementById("hdrUpdated").textContent = "Actualizado 13 de agosto, 2
   ];
   const total = cats.reduce((s,c)=>s+c.val,0);
   document.getElementById("stackbarTrack").innerHTML = cats.map(c=>`<div class="stackbar-seg" style="width:${(c.val/total*100).toFixed(2)}%; background:${c.color};"></div>`).join("");
-  document.getElementById("stackbarLegend").innerHTML = cats.map(c=>`<span><span class="dot" style="background:${c.color};"></span>${c.name} ${fmtMoney0(c.val)}</span>`).join("") +
-    `<span style="color:#FF9A9E;"><span class="dot" style="background:#E0484D;"></span>Tarjetas -${fmtMoney0(ccTotal)}</span>`;
 })();
 
 /* ================= TABS (top level) ================= */
@@ -697,20 +693,13 @@ const checklistItems = [
   { icon:"💳", cadence:"Cuando cambie", cclass:"", t:"Tarjetas y ahorros", d:"Gastos o saldos grandes." },
 ];
 
-document.getElementById("checklist").innerHTML = checklistItems.map(c=>`
-  <div class="card" style="margin-bottom:9px;">
-    <div style="display:flex; gap:11px; align-items:flex-start;">
-      <div class="cat-icon" style="background:#EEF1F7; font-size:15px;">${c.icon}</div>
-      <div style="flex:1;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <div class="name" style="font-size:13px;">${c.t}</div>
-          <span class="chip ${c.cclass}" style="flex:0 0 auto;">${c.cadence}</span>
-        </div>
-        <div class="meta" style="margin-top:3px; line-height:1.4;">${c.d}</div>
-      </div>
+document.getElementById("checklist").innerHTML = `<div class="card"><div class="poslist">` +
+  checklistItems.map(c=>`
+    <div class="posrow" style="padding:9px 0;">
+      <div class="left" style="gap:8px;"><span style="font-size:14px;">${c.icon}</span><div class="name" style="font-size:12.5px;">${c.t}</div></div>
+      <span class="chip ${c.cclass}">${c.cadence}</span>
     </div>
-  </div>
-`).join("");
+  `).join("") + `</div></div>`;
 
 /* ================= INVERSIONES: IBKR ================= */
 const d1 = returns["1D"];
@@ -1152,17 +1141,20 @@ loadAndSaveHistory().then(history => {
   const series = history.map(h => h.total);
   drawLine("historySpark", series, "#0FB5AE");
   const noteEl = document.getElementById("historyNote");
+  const deltaEl = document.getElementById("hdrDelta");
   if (series.length < 2) {
+    deltaEl.textContent = `Actualizado ${TODAY_SHORT}`;
+    deltaEl.className = "delta num flat";
     noteEl.textContent = "Esta es tu primera semana guardada — el próximo update ya va a mostrar la variación.";
   } else {
     const delta = series[series.length-1] - series[series.length-2];
-    const deltaEl = document.getElementById("hdrDelta");
-    deltaEl.textContent = `${delta>=0?"+":"-"}${fmtMoney(Math.abs(delta))} desde la última actualización`;
+    deltaEl.textContent = `${delta>=0?"+":"-"}${fmtMoney(Math.abs(delta))} desde la última actualización · ${TODAY_SHORT}`;
     deltaEl.className = "delta num " + (delta>=0?"pos":delta<0?"neg":"flat");
     noteEl.textContent = `${history.length} actualizaciones guardadas · desde ${history[0].date}`;
   }
 }).catch(err => {
   drawLine("historySpark", [netWorth], "#0FB5AE");
+  document.getElementById("hdrDelta").textContent = `Actualizado ${TODAY_SHORT}`;
   document.getElementById("historyNote").textContent = "El historial no está disponible en este momento, pero tus datos de hoy están completos.";
 });
 </script>
