@@ -37,6 +37,8 @@
     padding-bottom:40px;
   }
   .num{ font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; }
+  input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+  input[type=number]{ -moz-appearance:textfield; }
 
   header{
     background:linear-gradient(180deg,var(--navy) 0%, #0E2545 100%);
@@ -226,6 +228,7 @@
     <button class="tabbtn" data-tab="tarjetas">Tarjetas</button>
     <button class="tabbtn" data-tab="brisa">Brisa Marina</button>
     <button class="tabbtn" data-tab="gastos">Gastos</button>
+    <button class="tabbtn" data-tab="presupuesto">Presupuesto</button>
   </div>
 </header>
 
@@ -377,11 +380,13 @@
 
   <!-- ============ GASTOS ============ -->
   <section class="tabpanel" id="tab-gastos">
-    <div class="subtabbar" id="gastosSubtabbar"></div>
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
+      <select id="gastosYearSelect" style="flex:0 0 auto; border:1px solid var(--line); border-radius:10px; padding:7px 10px; font-size:12.5px; font-weight:700; color:var(--navy); background:#fff;"></select>
+      <div class="subtabbar" id="gastosSubtabbar" style="margin-bottom:0; flex:1;"></div>
+    </div>
     <h2 class="section">Gastos <span style="text-transform:none;font-weight:600;" id="gastosPeriodo"></span></h2>
     <div class="card" style="margin-bottom:14px; text-align:center; padding:18px;">
-      <div style="font-size:10.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.06em; font-weight:600;" id="gastosTotalLabel">Total gastado (BG + BAC)</div>
-      <div class="num" id="gastosTotalVal" style="font-size:26px; font-weight:700; color:var(--navy); margin-top:4px;">—</div>
+      <div class="num" id="gastosTotalVal" style="font-size:26px; font-weight:700; color:var(--navy);">—</div>
       <div id="gastosSplit" style="font-size:11px; color:var(--ink-soft); margin-top:6px;"></div>
     </div>
 
@@ -397,6 +402,32 @@
     <div id="gastosCatList"></div>
 
     <p class="footnote" style="text-align:left; margin-top:18px;" id="gastosFootnote"></p>
+  </section>
+
+  <!-- ============ PRESUPUESTO ============ -->
+  <section class="tabpanel" id="tab-presupuesto">
+    <h2 class="section">Ingreso mensual</h2>
+    <div class="card" style="margin-bottom:14px; padding:16px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <div class="name" style="font-size:12.5px;">Ingreso estimado</div>
+        <input type="number" id="presupuestoIncomeInput" class="num" style="width:120px; text-align:right; border:1px solid var(--line); border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700;" placeholder="0.00">
+      </div>
+      <div class="meta" style="margin-top:6px;">Solo de referencia — lo que compara contra el gasto real es el presupuesto por rubro de abajo.</div>
+    </div>
+
+    <h2 class="section">Presupuestado vs. gastado <span style="text-transform:none;font-weight:600;" id="presupuestoPeriodoLabel"></span></h2>
+    <div class="card" style="margin-bottom:14px; text-align:center; padding:18px;">
+      <div class="num" id="presupuestoTotalVal" style="font-size:22px; font-weight:700; color:var(--navy);">—</div>
+      <div style="height:8px; border-radius:5px; background:var(--line); margin-top:12px; overflow:hidden;">
+        <div id="presupuestoTotalBar" style="height:100%; border-radius:5px; width:0%;"></div>
+      </div>
+      <div style="font-size:10.5px; color:var(--ink-soft); margin-top:8px;">Compara contra lo ya gastado en el período que está en curso ahora mismo (mostrado arriba) — no contra el mes cerrado anterior.</div>
+    </div>
+
+    <h2 class="section">Por rubro <span style="text-transform:none;font-weight:600;">(tocá el monto para editar)</span></h2>
+    <div id="presupuestoCatList"></div>
+
+    <p class="footnote" style="text-align:left; margin-top:18px;">Los montos sugeridos parten del promedio de lo gastado hasta ahora — ajustalos a lo que realmente querés destinar. Se compara contra el período "en curso" de Gastos, y se actualiza solo a medida que cargues más movimientos.</p>
   </section>
 
   <div class="footnote">Generado a partir de tus cuentas conectadas y capturas · Uso informativo, no es asesoría financiera</div>
@@ -447,7 +478,18 @@ const banks = {
 
 const otherInvestments = [
   { name: "Cykle", sub: "Inversión privada", val: 13000.00, assumed: false },
-  { name: "Simple IT", sub: "Inversión privada", val: 10000.00, assumed: false },
+  {
+    name: "Simple IT", sub: "Inversión privada", val: 10000.00, assumed: false,
+    costBasis: 2000.00, investedDate: "2018",
+    dividends: [
+      { date: "2023-01-11", amt: 2000 },
+      { date: "2023-10-02", amt: 2000 },
+      { date: "2024-04-23", amt: 3000 },
+      { date: "2024-05-21", amt: 3000 },
+      { date: "2024-07-29", amt: 5000 },
+      { date: "2024-11-08", amt: 896 },
+    ],
+  },
 ];
 const pension = [
   { name: "Plan de Pensión (Colectivo)", sub: "ProInversión · ···0632", val: 11462.22, assumed: false },
@@ -465,9 +507,9 @@ const dpf = {
 
 const savingsByBank = [
   { bankKey: "bg", accounts: [
-    { label: "Cuenta de Ahorros", last4: "5037", val: 3800.00 },
-    { label: "Cuenta de Ahorros Andiamo", last4: "4949", val: 3000.00 },
-    { label: "Cuenta Navidad Ahijados", last4: "8901", val: 2550.00, note: "+$75/semana" },
+    { label: "Cuenta de Ahorros", last4: "5037", val: 3757.20 },
+    { label: "Cuenta de Ahorros Andiamo", last4: "4949", val: 2000.00 },
+    { label: "Cuenta Navidad Ahijados", last4: "8901", val: 2625.00, note: "+$75/semana" },
   ]},
   { bankKey: "metro", accounts: [
     { label: "Andiamo Savings", last4: "4517", val: 4013.49, rate: 3.00, note: "interés propio 30/31" },
@@ -475,8 +517,8 @@ const savingsByBank = [
 ];
 
 const creditCards = [
-  { bankKey: "bac", name: "Visa ConnectMiles", last4: "6546", limit: 15000, cutDate: "03 ago", payDate: "19 ago", val: 1683.85 },
-  { bankKey: "bg",  name: "Visa ConnectMiles Platinum", last4: "3897", limit: 12000, nextPay: "04 sep 2026", miles: 223789, val: 121.59 },
+  { bankKey: "bac", name: "Visa ConnectMiles", last4: "6546", limit: 30000, cutDate: "03 ago", payDate: "19 ago", val: 1683.85 },
+  { bankKey: "bg",  name: "Visa ConnectMiles Platinum", last4: "1531", limit: 12600, nextPay: "04 sep 2026", cutDate: "07 ago", includedPending: 56.00, val: 177.59 },
 ];
 
 const brisaMarina = {
@@ -499,108 +541,603 @@ const brisaMarina = {
 const brisaEquity = brisaMarina.propertyValue - brisaMarina.mortgage.saldoCapital;
 const brisaNet = brisaMarina.savings.val + brisaEquity;
 
-const gastos = [
-  { bank:'bg', name:'Seguro de fraude', date:'2026-08-07', amt:3.5, cat:'Seguros' },
-  { bank:'bg', name:'Seguro de desgravamen', date:'2026-08-07', amt:1.65, cat:'Seguros' },
-  { bank:'bg', name:'Itbms cargo por seguro', date:'2026-08-07', amt:0.08, cat:'Seguros' },
-  { bank:'bg', name:'Itbms cargo por seguro', date:'2026-08-07', amt:0.18, cat:'Seguros' },
-  { bank:'bg', name:'Natuviva Kitchen', date:'2026-08-06', amt:6.0, cat:'Comida' },
-  { bank:'bg', name:'Parque V (parking)', date:'2026-08-05', amt:2.5, cat:'Transporte' },
-  { bank:'bg', name:'Business Park Costa del Este', date:'2026-08-04', amt:2.82, cat:'Comida' },
-  { bank:'bg', name:'PedidosYa*Dairy Queen', date:'2026-08-04', amt:34.32, cat:'Comida' },
-  { bank:'bg', name:'Jade Garden Asian Cuisine', date:'2026-08-04', amt:107.34, cat:'Comida' },
-  { bank:'bg', name:'Botanica Panama', date:'2026-08-03', amt:29.25, cat:'Comida' },
-  { bank:'bg', name:'Uber Trip', date:'2026-08-02', amt:8.83, cat:'Transporte' },
-  { bank:'bg', name:'Cigarreria y Confiteria Cartas', date:'2026-08-02', amt:20.38, cat:'Compras' },
-  { bank:'bg', name:'Juan Valdez Plaza Bocas', date:'2026-08-02', amt:10.75, cat:'Comida' },
-  { bank:'bg', name:'Uber Rides', date:'2026-08-02', amt:13.28, cat:'Transporte' },
-  { bank:'bg', name:'Uber Trip', date:'2026-08-01', amt:7.24, cat:'Transporte' },
-  { bank:'bg', name:'Uber Trip', date:'2026-08-01', amt:7.54, cat:'Transporte' },
-  { bank:'bg', name:'Uber Trip', date:'2026-08-01', amt:7.98, cat:'Transporte' },
-  { bank:'bg', name:'Payu Uber (Bogota)', date:'2026-08-01', amt:13.99, cat:'Transporte' },
-  { bank:'bg', name:'Alquimico Cartagena', date:'2026-08-01', amt:37.01, cat:'Comida' },
-  { bank:'bg', name:'Alquimico Cartagena', date:'2026-08-01', amt:60.64, cat:'Comida' },
-  { bank:'bg', name:'Uber Trip', date:'2026-07-31', amt:13.26, cat:'Transporte' },
-  { bank:'bg', name:'Epoca Espresso Bar (Cartagena)', date:'2026-07-31', amt:50.12, cat:'Comida' },
-  { bank:'bg', name:'Rumbo Cartagena (transporte publico)', date:'2026-07-31', amt:8.32, cat:'Transporte' },
-  { bank:'bg', name:'Uber Rides', date:'2026-07-31', amt:12.49, cat:'Transporte' },
-  { bank:'bg', name:'PedidosYa*La Yaya', date:'2026-07-30', amt:42.12, cat:'Comida' },
-  { bank:'bg', name:'Tocumen S.A. (aeropuerto)', date:'2026-07-29', amt:0.8, cat:'Transporte' },
-  { bank:'bg', name:'Parque V (parking)', date:'2026-07-29', amt:2.5, cat:'Transporte' },
-  { bank:'bg', name:'Asap TMP (mensajeria)', date:'2026-07-28', amt:7.48, cat:'Transporte' },
-  { bank:'bg', name:'Parque V (parking)', date:'2026-07-28', amt:2.5, cat:'Transporte' },
-  { bank:'bg', name:'PedidosYa*Cinepolis', date:'2026-07-26', amt:11.32, cat:'Entretenimiento' },
-  { bank:'bg', name:'Playtomic.io (padel)', date:'2026-07-25', amt:12.5, cat:'Entretenimiento' },
-  { bank:'bg', name:'Playtomic.io (padel)', date:'2026-07-25', amt:15.0, cat:'Entretenimiento' },
-  { bank:'bg', name:'Uber Rides', date:'2026-07-24', amt:9.05, cat:'Transporte' },
-  { bank:'bg', name:'Grand Deli Gourmet', date:'2026-07-24', amt:14.1, cat:'Comida' },
-  { bank:'bg', name:'PedidosYa*Market', date:'2026-07-24', amt:42.39, cat:'Supermercado' },
-  { bank:'bg', name:'Ofer Market', date:'2026-07-23', amt:26.55, cat:'Supermercado' },
-  { bank:'bg', name:'Parque V (parking)', date:'2026-07-23', amt:2.5, cat:'Transporte' },
-  { bank:'bg', name:'Casa Santa Panama', date:'2026-07-23', amt:21.4, cat:'Comida' },
-  { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-07-22', amt:8.75, cat:'Comida' },
-  { bank:'bg', name:'Foodie Market', date:'2026-07-22', amt:33.33, cat:'Supermercado' },
-  { bank:'bg', name:'Asap TMP (mensajeria)', date:'2026-07-21', amt:4.27, cat:'Transporte' },
-  { bank:'bg', name:'Parque V (parking)', date:'2026-07-21', amt:2.5, cat:'Transporte' },
-  { bank:'bg', name:'Parque V (parking)', date:'2026-07-20', amt:2.5, cat:'Transporte' },
-  { bank:'bg', name:'Padel World Juan Diaz', date:'2026-07-20', amt:15.0, cat:'Entretenimiento' },
-  { bank:'bg', name:'Playtomic.io (padel)', date:'2026-07-19', amt:10.0, cat:'Entretenimiento' },
-  { bank:'bg', name:'Duran Coffee Store', date:'2026-07-18', amt:2.7, cat:'Comida' },
-  { bank:'bg', name:'Nisos Panama', date:'2026-07-17', amt:83.56, cat:'Comida' },
-  { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-07-16', amt:11.91, cat:'Comida' },
-  { bank:'bg', name:'Restaurante Atope', date:'2026-07-16', amt:187.2, cat:'Comida' },
-  { bank:'bg', name:'CopaAir Miles by Points', date:'2026-07-15', amt:37.0, cat:'Suscripciones' },
-  { bank:'bg', name:'Uber Rides', date:'2026-07-15', amt:1.46, cat:'Transporte' },
-  { bank:'bg', name:'Uber Rides', date:'2026-07-15', amt:2.98, cat:'Transporte' },
-  { bank:'bg', name:'Uber Rides', date:'2026-07-15', amt:3.0, cat:'Transporte' },
-  { bank:'bg', name:'Uber Rides', date:'2026-07-15', amt:3.08, cat:'Transporte' },
-  { bank:'bg', name:'Mixoconcept', date:'2026-07-15', amt:34.5, cat:'Compras' },
-  { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-07-14', amt:17.5, cat:'Comida' },
-  { bank:'bg', name:'Jade Garden Asian Cuisine', date:'2026-07-14', amt:32.85, cat:'Comida' },
-  { bank:'bg', name:'Lab Clinico Fernandez', date:'2026-07-13', amt:16.0, cat:'Salud' },
-  { bank:'bg', name:'Playtomic.io (padel)', date:'2026-07-12', amt:10.0, cat:'Entretenimiento' },
-  { bank:'bg', name:'PedidosYa*Cafe Unido', date:'2026-07-12', amt:14.35, cat:'Comida' },
-  { bank:'bg', name:'World Padel Juan Diaz', date:'2026-07-12', amt:2.14, cat:'Entretenimiento' },
-  { bank:'bg', name:'Uber Rides', date:'2026-07-11', amt:7.49, cat:'Transporte' },
-  { bank:'bg', name:'La Papa Costa del Este', date:'2026-07-11', amt:32.18, cat:'Comida' },
-  { bank:'bg', name:'Grupo Amano S.A.', date:'2026-07-11', amt:45.73, cat:'Comida' },
-  { bank:'bg', name:'Santa Maria Country Club', date:'2026-07-11', amt:12.84, cat:'Comida' },
-  { bank:'bg', name:'PedidosYa*Hong Kong', date:'2026-07-10', amt:161.88, cat:'Comida' },
-  { bank:'bg', name:'Farmhouse Panama', date:'2026-07-10', amt:5.0, cat:'Comida' },
-  { bank:'bg', name:'Coffee & Vending', date:'2026-07-09', amt:1.0, cat:'Comida' },
-  { bank:'bg', name:'Buco Pollo Costa del Este', date:'2026-07-08', amt:27.59, cat:'Comida' },
-  { bank:'bg', name:'La Malaguena', date:'2026-07-08', amt:52.65, cat:'Comida' },
-  { bank:'bg', name:'Merpago (Argentina)', date:'2026-07-07', amt:66.7, cat:'Comida' },
-  { bank:'bg', name:'Wi-fi onboard (reembolso)', date:'2026-07-07', amt:-1.87, cat:'Otros' },
-  { bank:'bac', name:'Club Union (membresia mensual)', date:'2026-07-08', amt:261.3, cat:'Club' },
-  { bank:'bac', name:'Sgarbi Bijuterias (Niteroi)', date:'2026-07-06', amt:75.55, cat:'Compras' },
-  { bank:'bac', name:'Misha (Sao Paulo)', date:'2026-07-06', amt:39.74, cat:'Comida' },
-  { bank:'bac', name:'Farm Iguatemi (Sao Paulo)', date:'2026-07-05', amt:67.6, cat:'Compras' },
-  { bank:'bac', name:'Farm Iguatemi (Sao Paulo)', date:'2026-07-05', amt:39.74, cat:'Compras' },
-  { bank:'bac', name:'Seguro Cyber TC', date:'2026-07-04', amt:6.3, cat:'Seguros' },
-  { bank:'bac', name:'Plan Saldos Deuda TC', date:'2026-07-04', amt:2.36, cat:'Seguros' },
-  { bank:'bac', name:'Los Anos Locos (SF Panama)', date:'2026-07-03', amt:307.41, cat:'Comida' },
-  { bank:'bac', name:'Loto Serrezuela (Cartagena)', date:'2026-08-02', amt:108.66, cat:'Compras' },
-  { bank:'bac', name:'Review Plaza Bocagrande (Cartagena)', date:'2026-08-02', amt:134.9, cat:'Compras' },
-  { bank:'bac', name:'Canva', date:'2026-08-01', amt:6.49, cat:'Suscripciones' },
-  { bank:'bac', name:'Bold.co (Bote)', date:'2026-07-31', amt:625.42, cat:'Entretenimiento' },
-  { bank:'bac', name:'PedidosYa Plus (suscripcion)', date:'2026-07-31', amt:8.99, cat:'Suscripciones' },
-  { bank:'bac', name:'DB Compass (mensajeria)', date:'2026-07-28', amt:1.99, cat:'Transporte' },
-  { bank:'bac', name:'Copa Airlines (NR local)', date:'2026-07-27', amt:123.5, cat:'Viajes' },
-  { bank:'bac', name:'Amazon Mktpl', date:'2026-07-22', amt:38.22, cat:'Compras' },
-  { bank:'bac', name:'Amazon Mktpl', date:'2026-07-22', amt:26.99, cat:'Compras' },
-  { bank:'bac', name:'Anthropic Claude (suscripcion)', date:'2026-07-21', amt:20.0, cat:'Suscripciones' },
-  { bank:'bac', name:'Amazon Mktpl', date:'2026-07-20', amt:9.99, cat:'Compras' },
-  { bank:'bac', name:'Viagogo (tickets evento)', date:'2026-07-20', amt:785.8, cat:'Entretenimiento' },
-  { bank:'bac', name:'Amazon Mktpl', date:'2026-07-19', amt:57.68, cat:'Compras' },
-  { bank:'bac', name:'Bet365 (Gibraltar)', date:'2026-07-18', amt:100.0, cat:'Entretenimiento' },
-  { bank:'bac', name:'Cargo por transaccion en casino', date:'2026-07-18', amt:15.0, cat:'Entretenimiento' },
-  { bank:'bac', name:'Airbnb', date:'2026-07-17', amt:1323.26, cat:'Viajes' },
-  { bank:'bac', name:'Spotify', date:'2026-07-17', amt:6.99, cat:'Suscripciones' },
-  { bank:'bac', name:'Bold.co (Bote)', date:'2026-07-13', amt:312.07, cat:'Entretenimiento' },
-  { bank:'bac', name:'Los Anos Locos (SF Panama)', date:'2026-07-11', amt:429.09, cat:'Comida' },
-  { bank:'bac', name:'Copa Panama Costa del Este (reembolso)', date:'2026-07-13', amt:-72.73, cat:'Viajes' },
-];
+const gastosMonthly = {
+  '2025-12': { label: 'Diciembre 2025', short: 'Dic 25', tx: [
+    { bank:'bg', name:'AC HOTEL AVENIDA ESCAZ Escazu        CR', date:'2025-12-05', amt:5.96, cat:'Viajes' },
+    { bank:'bg', name:'AC HOTEL AVENIDA ESCAZ Escazu        CR', date:'2025-12-05', amt:54.23, cat:'Viajes' },
+    { bank:'bg', name:'MOVE                   SAN JOSE      CR', date:'2025-12-05', amt:6.36, cat:'Entretenimiento' },
+    { bank:'bg', name:'MOVE                   SAN JOSE      CR', date:'2025-12-05', amt:82.62, cat:'Entretenimiento' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2025-12-05', amt:10.51, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2025-12-05', amt:11.49, cat:'Transporte' },
+    { bank:'bg', name:'UBER   *TRIP           HELP.UBER.COM NL', date:'2025-12-06', amt:18.47, cat:'Transporte' },
+    { bank:'bg', name:'STARBUCKS COFFEE       SAN JOSE      CR', date:'2025-12-06', amt:20.33, cat:'Comida' },
+    { bank:'bg', name:'CAFE Y BAKERY P8 ATO S ALAJUELA      CR', date:'2025-12-06', amt:33.9, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Doxis Chicke https://www.p PA', date:'2025-12-07', amt:8.34, cat:'Comida' },
+    { bank:'bg', name:'NI#O VIEJO             PANAMA        PA', date:'2025-12-07', amt:161.46, cat:'Comida' },
+    { bank:'bg', name:'THE COFFEE BEAN & TEA  PANAMA        PA', date:'2025-12-09', amt:8.75, cat:'Comida' },
+    { bank:'bg', name:'EL CHARRO MEXICANO     PANAM         PA', date:'2025-12-10', amt:8.95, cat:'Comida' },
+    { bank:'bg', name:'CENTRICO               PANAMA        PA', date:'2025-12-10', amt:9.04, cat:'Comida' },
+    { bank:'bg', name:'EL CHARRO MEXICANO     PANAM         PA', date:'2025-12-10', amt:14.24, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Viva La Pizz https://www.p PA', date:'2025-12-10', amt:72.17, cat:'Comida' },
+    { bank:'bg', name:'MCDONALDS (COSTA FOODS PANAM         PA', date:'2025-12-12', amt:8.98, cat:'Comida' },
+    { bank:'bg', name:'GOLDEN UNICORN CHINESE PANAMA        PA', date:'2025-12-12', amt:14.58, cat:'Comida' },
+    { bank:'bg', name:'FELIPE MOTTA WINE STOR PANAM         PA', date:'2025-12-12', amt:49.84, cat:'Compras' },
+    { bank:'bg', name:'PLAYTOMIC.IO BB03F530  MADRID        ES', date:'2025-12-13', amt:13.33, cat:'Entretenimiento' },
+    { bank:'bg', name:'PLAYTOMIC.IO E9850B2D  MADRID        ES', date:'2025-12-13', amt:13.33, cat:'Entretenimiento' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2025-12-13', amt:7.67, cat:'Transporte' },
+    { bank:'bg', name:'REEBOK                 SAN FRANCISCO PA', date:'2025-12-13', amt:66.78, cat:'Compras' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2025-12-14', amt:15.68, cat:'Transporte' },
+    { bank:'bg', name:'PedidosYa*Hong Kong Ba www.pedidosya PA', date:'2025-12-14', amt:47.13, cat:'Supermercado' },
+    { bank:'bg', name:'FRUZ MARBELLA          PANAMA        PA', date:'2025-12-14', amt:21.9, cat:'Comida' },
+    { bank:'bg', name:'LA CASA DEL JAMON      PANAMA        PA', date:'2025-12-15', amt:15.25, cat:'Supermercado' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2025-12-15', amt:6.0, cat:'Comida' },
+    { bank:'bg', name:'TABERNA STEINBOCK      SAN FRANCISCO PA', date:'2025-12-15', amt:30.83, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Dinastia Tan www.pedidosya PA', date:'2025-12-16', amt:29.04, cat:'Supermercado' },
+    { bank:'bg', name:'RIBA SMITH BELLA VISTA PANAM         PA', date:'2025-12-17', amt:49.16, cat:'Supermercado' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2025-12-18', amt:2.79, cat:'Transporte' },
+    { bank:'bg', name:'ROKAMADOUR             PANAM         PA', date:'2025-12-18', amt:2.0, cat:'Comida' },
+    { bank:'bg', name:'ATHANASIOU OCEAN MALL  PANAM         PA', date:'2025-12-18', amt:3.15, cat:'Comida' },
+    { bank:'bg', name:'TOCUMEN  S.A.          PANAMA        PA', date:'2025-12-19', amt:2.1, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2025-12-19', amt:7.84, cat:'Transporte' },
+    { bank:'bg', name:'UNIDO COFFEE ROASTERS  PANAM         PA', date:'2025-12-19', amt:14.63, cat:'Comida' },
+    { bank:'bg', name:'G. CASANOVA TRADING, C PANAMA        PA', date:'2025-12-19', amt:66.5, cat:'Comida' },
+    { bank:'bg', name:'JUAN VALDEZ CAFE TOWN  PANAM         PA', date:'2025-12-20', amt:4.0, cat:'Comida' },
+    { bank:'bg', name:'FARMACIAS EL JAVILLO - PANAMA        PA', date:'2025-12-21', amt:10.74, cat:'Salud y Belleza' },
+    { bank:'bg', name:'PLAYTOMIC.IO 3B052E3E  MADRID        ES', date:'2025-12-22', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2025-12-22', amt:7.7, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2025-12-22', amt:8.16, cat:'Transporte' },
+    { bank:'bg', name:'PedidosYa*Burrito Co L www.pedidosya PA', date:'2025-12-22', amt:13.15, cat:'Supermercado' },
+    { bank:'bg', name:'ROKAMADOUR             PANAM         PA', date:'2025-12-22', amt:2.0, cat:'Comida' },
+    { bank:'bg', name:'BOTANICA               PANAMA        PA', date:'2025-12-22', amt:155.38, cat:'Comida' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2025-12-23', amt:74.48, cat:'Transporte' },
+    { bank:'bg', name:'MAI MAI                PANAMA        PA', date:'2025-12-23', amt:124.96, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO 73767AA5  MADRID        ES', date:'2025-12-24', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'KRUME BACKER           PANAM         PA', date:'2025-12-24', amt:41.8, cat:'Supermercado' },
+    { bank:'bg', name:'PLAYTOMIC.IO 124A4A61  MADRID        ES', date:'2025-12-26', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2025-12-26', amt:14.88, cat:'Transporte' },
+    { bank:'bg', name:'LA CASA DEL JAMON      PANAMA        PA', date:'2025-12-26', amt:176.1, cat:'Supermercado' },
+    { bank:'bg', name:'RESTAURANTE MATSUEI    PANAM         PA', date:'2025-12-26', amt:45.77, cat:'Comida' },
+    { bank:'bg', name:'PANAMA PADEL ACADEMY   PANAM         PA', date:'2025-12-26', amt:8.75, cat:'Entretenimiento' },
+    { bank:'bg', name:'REY COSTA VERDE 1095 ( PANAM  OESTE  PA', date:'2025-12-27', amt:169.31, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Krispy Kreme www.pedidosya PA', date:'2025-12-28', amt:11.79, cat:'Supermercado' },
+    { bank:'bg', name:'BLENDING HAIR STUDIO   PANAMA        PA', date:'2025-12-29', amt:62.06, cat:'Salud y Belleza' },
+  ]},
+  '2026-01': { label: 'Enero 2026', short: 'Ene', tx: [
+    { bank:'bg', name:'REST. CORONADO PADEL C PANAMA        PA', date:'2026-01-02', amt:20.7, cat:'Comida' },
+    { bank:'bg', name:'REST. CORONADO PADEL C PANAMA        PA', date:'2026-01-03', amt:40.0, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO BD033F19  MADRID        ES', date:'2026-01-04', amt:15.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'PedidosYa              www.pedidosya PA', date:'2026-01-05', amt:0.86, cat:'Supermercado' },
+    { bank:'bg', name:'ATHENS PIZZA           PANAMA        PA', date:'2026-01-05', amt:24.28, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO 7B9E5CAE  MADRID        ES', date:'2026-01-06', amt:15.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'ONZE PLAZA CRISTAL     PARQUE LEFEVR PA', date:'2026-01-06', amt:9.24, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Supermercado www.pedidosya PA', date:'2026-01-06', amt:10.63, cat:'Supermercado' },
+    { bank:'bg', name:'AREPADICTOS COSTA DEL  PANAM         PA', date:'2026-01-06', amt:9.0, cat:'Comida' },
+    { bank:'bg', name:'MEMBRESIA ANUAL', date:'2026-01-07', amt:95.0, cat:'Seguros' },
+    { bank:'bg', name:'SEGURO DE FRAUDE', date:'2026-01-07', amt:3.5, cat:'Seguros' },
+    { bank:'bg', name:'SEGURO DE DESGRAVAMEN', date:'2026-01-07', amt:2.5, cat:'Seguros' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-01-07', amt:5.15, cat:'Transporte' },
+    { bank:'bg', name:'AZAFRAN GASTRO         PANAMA        PA', date:'2026-01-07', amt:35.1, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-01-08', amt:11.8, cat:'Transporte' },
+    { bank:'bg', name:'ROKAMADOUR             PANAM         PA', date:'2026-01-08', amt:1.0, cat:'Comida' },
+    { bank:'bg', name:'FARMACIA ARROCHA COSTA PANAM         PA', date:'2026-01-12', amt:25.68, cat:'Salud y Belleza' },
+    { bank:'bg', name:'PedidosYa*Tziki        www.pedidosya PA', date:'2026-01-12', amt:15.56, cat:'Supermercado' },
+    { bank:'bg', name:'PLAYTOMIC.IO 8E07BA10  MADRID        ES', date:'2026-01-13', amt:6.67, cat:'Entretenimiento' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-01-13', amt:8.3, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO CEE3A044  MADRID        ES', date:'2026-01-14', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-01-14', amt:5.0, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO B961DAE8  MADRID        ES', date:'2026-01-16', amt:6.67, cat:'Entretenimiento' },
+    { bank:'bg', name:'PLAYTOMIC.IO F2228863  MADRID        ES', date:'2026-01-16', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'SEGUNDO MUELLE         PANAM         PA', date:'2026-01-16', amt:46.8, cat:'Comida' },
+    { bank:'bg', name:'AUSTIN MAMA S          PANAM         PA', date:'2026-01-16', amt:109.4, cat:'Comida' },
+    { bank:'bg', name:'LILIA S DELI           PANAMA        PA', date:'2026-01-17', amt:25.0, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-01-18', amt:10.5, cat:'Transporte' },
+    { bank:'bg', name:'GRUPO AMANO, S.A.      PANAMA        PA', date:'2026-01-18', amt:35.1, cat:'Comida' },
+    { bank:'bg', name:'PADEL WORLD PANAMA     JUAN DIAZ     PA', date:'2026-01-18', amt:10.7, cat:'Entretenimiento' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-01-19', amt:3.51, cat:'Transporte' },
+    { bank:'bg', name:'BRUTTITO TERMINAL 2    TOCUMEN       PA', date:'2026-01-20', amt:8.05, cat:'Transporte' },
+    { bank:'bg', name:'DUTY FREE PMA TIENDA G TOCUMEN       PA', date:'2026-01-20', amt:22.0, cat:'Transporte' },
+    { bank:'bg', name:'CVS/PHARMACY #09496    MANHATTAN BCH CA', date:'2026-01-21', amt:26.21, cat:'Salud y Belleza' },
+    { bank:'bg', name:'LAX RELAY              Los Angeles   CA', date:'2026-01-22', amt:6.05, cat:'Compras' },
+    { bank:'bg', name:'BISTRO MKT             PANAMA        PA', date:'2026-01-22', amt:3.8, cat:'Comida' },
+    { bank:'bg', name:'DENTAL ONE             PANAM         PA', date:'2026-01-23', amt:75.0, cat:'Salud y Belleza' },
+    { bank:'bg', name:'Sertracen Web          Panam         PA', date:'2026-01-24', amt:10.0, cat:'Otros' },
+    { bank:'bg', name:'A. T. T. T WEB STC-LIC Panam         PA', date:'2026-01-24', amt:40.0, cat:'Otros' },
+    { bank:'bg', name:'PedidosYa*Hong Kong Ba www.pedidosya PA', date:'2026-01-24', amt:28.94, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Tziki Llano  www.pedidosya PA', date:'2026-01-25', amt:17.9, cat:'Supermercado' },
+    { bank:'bg', name:'PREMIER RESTAURANT 410 305-7746100   FL', date:'2026-01-26', amt:6.54, cat:'Comida' },
+    { bank:'bg', name:'UBER   *EATS           8005928996    CA', date:'2026-01-26', amt:13.58, cat:'Comida' },
+    { bank:'bg', name:'PERRYS STEAKHOUSE AND  CORAL GABLES  FL', date:'2026-01-26', amt:53.0, cat:'Comida' },
+    { bank:'bg', name:'QUESOS CHELA SUC 2     TOCUMEN       PA', date:'2026-01-26', amt:3.75, cat:'Transporte' },
+    { bank:'bg', name:'UBER TRIP* TRIP        WWW.UBER.COM  CA', date:'2026-01-27', amt:8.41, cat:'Transporte' },
+    { bank:'bg', name:'NEWSCONNECTIONST2531   MIAMI         FL', date:'2026-01-27', amt:25.98, cat:'Compras' },
+    { bank:'bg', name:'ROKAMADOUR             PANAM         PA', date:'2026-01-27', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO 8D245EF9  MADRID        ES', date:'2026-01-28', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'FRIDAY S - COSTA DEL E PANAMA        PA', date:'2026-01-28', amt:46.22, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*La Despensa  www.pedidosya PA', date:'2026-01-29', amt:11.25, cat:'Supermercado' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-01-29', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'LA RANA DORADA COSTA D JUAN DIAZ     PA', date:'2026-01-29', amt:7.02, cat:'Comida' },
+    { bank:'bg', name:'LA RANA DORADA SUC. CO PANAM         PA', date:'2026-01-29', amt:11.29, cat:'Comida' },
+    { bank:'bg', name:'DASKIN CLINIC          PANAM         PA', date:'2026-01-30', amt:300.0, cat:'Salud y Belleza' },
+    { bank:'bg', name:'PedidosYa*Pro Health S www.pedidosya PA', date:'2026-01-30', amt:15.59, cat:'Supermercado' },
+    { bank:'bg', name:'COPA NR ONE -I-        PANAM         PA', date:'2026-01-31', amt:130.9, cat:'Viajes' },
+    { bank:'bg', name:'PedidosYa*Sushi Expres www.pedidosya PA', date:'2026-01-31', amt:7.87, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Tziki        www.pedidosya PA', date:'2026-01-31', amt:11.95, cat:'Supermercado' },
+    { bank:'bg', name:'QUESOS CHELA           PANAMA        PA', date:'2026-01-31', amt:6.0, cat:'Comida' },
+  ]},
+  '2026-02': { label: 'Febrero 2026', short: 'Feb', tx: [
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-02-02', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'NACIONSSHI CDE         JUAN DIAZ     PA', date:'2026-02-02', amt:11.0, cat:'Comida' },
+    { bank:'bg', name:'COFFEE & VENDING PANAM PARQUE LEFEVR PA', date:'2026-02-03', amt:1.5, cat:'Supermercado' },
+    { bank:'bg', name:'PLAYTOMIC.IO AB3A12C0  MADRID        ES', date:'2026-02-04', amt:6.67, cat:'Entretenimiento' },
+    { bank:'bg', name:'ATHANASIOU OCEAN MALL  PANAM         PA', date:'2026-02-04', amt:10.5, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO 510CA160  MADRID        ES', date:'2026-02-06', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'PedidosYa*Onze Costa D www.pedidosya PA', date:'2026-02-06', amt:15.75, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Hong Kong Ba www.pedidosya PA', date:'2026-02-07', amt:31.4, cat:'Supermercado' },
+    { bank:'bg', name:'GAMBOA BAKING CO       PANAMA        PA', date:'2026-02-07', amt:10.45, cat:'Comida' },
+    { bank:'bg', name:'SEGURO DE FRAUDE', date:'2026-02-08', amt:3.5, cat:'Seguros' },
+    { bank:'bg', name:'SEGURO DE DESGRAVAMEN', date:'2026-02-08', amt:1.16, cat:'Seguros' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-02-09', amt:7.5, cat:'Comida' },
+    { bank:'bg', name:'AREPADICTOS SAN FRANCI PANAM         PA', date:'2026-02-09', amt:18.0, cat:'Comida' },
+    { bank:'bg', name:'FABIEN BISTRO 2        PANAM         PA', date:'2026-02-09', amt:57.92, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO EF94CF38  MADRID        ES', date:'2026-02-11', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'PedidosYa*Pro Health S www.pedidosya PA', date:'2026-02-11', amt:33.01, cat:'Supermercado' },
+    { bank:'bg', name:'FARMACIA ARROCHA RIO H COCL          PA', date:'2026-02-14', amt:12.28, cat:'Salud y Belleza' },
+    { bank:'bg', name:'CROSS WAY MART SA      VERAGUAS      PA', date:'2026-02-14', amt:4.5, cat:'Comida' },
+    { bank:'bg', name:'AMAZONICO MIAMI        MIAMI         FL', date:'2026-02-18', amt:218.88, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Tziki Llano  www.pedidosya PA', date:'2026-02-18', amt:11.95, cat:'Supermercado' },
+    { bank:'bg', name:'STARBUCKS              TOCUMEN       PA', date:'2026-02-18', amt:15.7, cat:'Transporte' },
+    { bank:'bg', name:'CVS/PHARMACY #05147    MIAMI         FL', date:'2026-02-20', amt:34.52, cat:'Salud y Belleza' },
+    { bank:'bg', name:'DOMAIN                 MIAMI         FL', date:'2026-02-20', amt:8.1, cat:'Comida' },
+    { bank:'bg', name:'1KASEYA CENTER 1V      MIAMI         FL', date:'2026-02-20', amt:138.24, cat:'Comida' },
+    { bank:'bg', name:'WALGREENS #3943        305-854-6340  FL', date:'2026-02-21', amt:50.15, cat:'Salud y Belleza' },
+    { bank:'bg', name:'TST* SHOMA BAZAAR      DORAL         FL', date:'2026-02-21', amt:3.24, cat:'Comida' },
+    { bank:'bg', name:'TST* SHOMA BAZAAR      DORAL         FL', date:'2026-02-21', amt:3.24, cat:'Comida' },
+    { bank:'bg', name:'MIAMI AIRP EOS         MIAMI         FL', date:'2026-02-21', amt:3.77, cat:'Comida' },
+    { bank:'bg', name:'THE HENRY              MIAMI         FL', date:'2026-02-21', amt:7.25, cat:'Comida' },
+    { bank:'bg', name:'LUKE\'S LOBSTER - BCC   MIAMI         FL', date:'2026-02-21', amt:33.56, cat:'Comida' },
+    { bank:'bg', name:'BURGER KING #9866      MIAMI         FL', date:'2026-02-21', amt:44.05, cat:'Comida' },
+    { bank:'bg', name:'NEWSCONNECTIONST2531   MIAMI         FL', date:'2026-02-21', amt:13.84, cat:'Compras' },
+    { bank:'bg', name:'JUAN VALDEZ CAFE TOWN  PANAM         PA', date:'2026-02-22', amt:4.0, cat:'Comida' },
+    { bank:'bg', name:'MCDONALDS TOWN CENTER  PANAM         PA', date:'2026-02-22', amt:9.35, cat:'Comida' },
+    { bank:'bg', name:'SANTA MARIA C. CLUB JD PANAMA        PA', date:'2026-02-23', amt:12.84, cat:'Comida' },
+    { bank:'bg', name:'PEDIDOSYA PROPINAS  -I .             PA', date:'2026-02-25', amt:0.9, cat:'Transporte' },
+    { bank:'bg', name:'PedidosYa*Grand Deli G www.pedidosya PA', date:'2026-02-25', amt:11.44, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Merkapp      www.pedidosya PA', date:'2026-02-26', amt:17.48, cat:'Supermercado' },
+    { bank:'bg', name:'ROKAMADOUR             PANAM         PA', date:'2026-02-26', amt:2.0, cat:'Comida' },
+    { bank:'bg', name:'NISOS                  PANAMA        PA', date:'2026-02-27', amt:45.32, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-02-28', amt:6.33, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-02-28', amt:16.44, cat:'Transporte' },
+    { bank:'bg', name:'LO QUE HAY             PANAMA        PA', date:'2026-02-28', amt:112.91, cat:'Comida' },
+  ]},
+  '2026-03': { label: 'Marzo 2026', short: 'Mar', tx: [
+    { bank:'bg', name:'UBER   *TRIP           HELP.UBER.COM NL', date:'2026-03-01', amt:4.85, cat:'Transporte' },
+    { bank:'bg', name:'PedidosYa*Cafe Unido M www.pedidosya PA', date:'2026-03-01', amt:9.0, cat:'Supermercado' },
+    { bank:'bg', name:'HAAGEN DAZS SANTAMARIA JUAN DIAZ     PA', date:'2026-03-01', amt:18.75, cat:'Comida' },
+    { bank:'bg', name:'COFFEE & VENDING PANAM PARQUE LEFEVR PA', date:'2026-03-02', amt:1.25, cat:'Supermercado' },
+    { bank:'bg', name:'COFFEE & VENDING PANAM PARQUE LEFEVR PA', date:'2026-03-02', amt:1.5, cat:'Supermercado' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-03-02', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'RESTAURANTE NAZCA 21 C PANAM         PA', date:'2026-03-02', amt:30.6, cat:'Comida' },
+    { bank:'bg', name:'FARMACIA ARROCHA COSTA PANAM         PA', date:'2026-03-03', amt:79.13, cat:'Salud y Belleza' },
+    { bank:'bg', name:'LOS ANOS LOCOS -CDE    PANAMA        PA', date:'2026-03-03', amt:83.07, cat:'Comida' },
+    { bank:'bg', name:'SHERATON LAS HADAS     PANAMA        PA', date:'2026-03-04', amt:4.28, cat:'Comida' },
+    { bank:'bg', name:'SHERATON LOBBY BAR     PANAMA        PA', date:'2026-03-04', amt:11.7, cat:'Comida' },
+    { bank:'bg', name:'REST. AZAFRAN GASTRO   PANAMA        PA', date:'2026-03-04', amt:60.4, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO 4303F4E6  MADRID        ES', date:'2026-03-05', amt:12.5, cat:'Entretenimiento' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-03-05', amt:41.0, cat:'Transporte' },
+    { bank:'bg', name:'PedidosYa*Miguelangel  www.pedidosya PA', date:'2026-03-06', amt:26.78, cat:'Supermercado' },
+    { bank:'bg', name:'UNIDO COFFE ROASTERS C PANAM         PA', date:'2026-03-07', amt:34.04, cat:'Comida' },
+    { bank:'bg', name:'MAO                    PANAMA        PA', date:'2026-03-07', amt:40.0, cat:'Comida' },
+    { bank:'bg', name:'SEGURO DE FRAUDE', date:'2026-03-08', amt:3.5, cat:'Seguros' },
+    { bank:'bg', name:'SEGURO DE DESGRAVAMEN', date:'2026-03-08', amt:1.89, cat:'Seguros' },
+    { bank:'bg', name:'93137388TERPEL COSTA D PANAM         PA', date:'2026-03-08', amt:29.73, cat:'Transporte' },
+    { bank:'bg', name:'UNIDO COFFEE ROASTERS  PANAM         PA', date:'2026-03-08', amt:3.5, cat:'Comida' },
+    { bank:'bg', name:'STEVEN\'S MP MER        SAN FRANCISCO PA', date:'2026-03-08', amt:2.97, cat:'Compras' },
+    { bank:'bg', name:'FARMACIA ARROCHA COSTA PANAM         PA', date:'2026-03-09', amt:29.87, cat:'Salud y Belleza' },
+    { bank:'bg', name:'ROKAMADOUR             PANAM         PA', date:'2026-03-09', amt:2.25, cat:'Comida' },
+    { bank:'bg', name:'LE CLUB FIT            PANAMA        PA', date:'2026-03-09', amt:2.8, cat:'Entretenimiento' },
+    { bank:'bg', name:'PedidosYa*Market       www.pedidosya PA', date:'2026-03-10', amt:65.71, cat:'Supermercado' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-03-10', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'PPA SERVICE SA         PANAM         PA', date:'2026-03-10', amt:7.1, cat:'Entretenimiento' },
+    { bank:'bg', name:'FARMACIA ARROCHA COSTA PANAM         PA', date:'2026-03-11', amt:22.79, cat:'Salud y Belleza' },
+    { bank:'bg', name:'PedidosYa*Tziki Llano  www.pedidosya PA', date:'2026-03-11', amt:11.95, cat:'Supermercado' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-03-11', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'LE OS Y CARBON GOURMET PANAM         PA', date:'2026-03-11', amt:92.9, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-03-12', amt:5.24, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-03-12', amt:5.96, cat:'Transporte' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-03-12', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'RESTAURANTE NAZCA 21 C JUAN DIAZ     PA', date:'2026-03-12', amt:39.66, cat:'Comida' },
+    { bank:'bg', name:'LOS ANOS LOCOS -CDE    PANAMA        PA', date:'2026-03-12', amt:780.39, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-03-13', amt:4.1, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-03-13', amt:16.64, cat:'Transporte' },
+    { bank:'bg', name:'TGI FRIDAYS AMADOR     ANCON         PA', date:'2026-03-13', amt:39.87, cat:'Comida' },
+    { bank:'bg', name:'FEDERACION PANAMENA DE PANAM         PA', date:'2026-03-13', amt:484.0, cat:'Compras' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-03-14', amt:10.0, cat:'Transporte' },
+    { bank:'bg', name:'CON OLOR A PAN         SAN FRANCISCO PA', date:'2026-03-14', amt:13.67, cat:'Supermercado' },
+    { bank:'bg', name:'MARKET STEAKHOUSE      PANAMA        PA', date:'2026-03-14', amt:45.35, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Cafe Unido M www.pedidosya PA', date:'2026-03-15', amt:18.0, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Benihana Mul www.pedidosya PA', date:'2026-03-15', amt:24.27, cat:'Supermercado' },
+    { bank:'bg', name:'DASKIN CLINIC          PANAM         PA', date:'2026-03-16', amt:45.0, cat:'Salud y Belleza' },
+    { bank:'bg', name:'PLAYTOMIC.IO 302C5E3E  MADRID        ES', date:'2026-03-18', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'PLAYTOMIC.IO F7176901  MADRID        ES', date:'2026-03-18', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-03-18', amt:5.0, cat:'Comida' },
+    { bank:'bg', name:'SKY KITCHENS A DOMICIL PANAM         PA', date:'2026-03-18', amt:16.45, cat:'Comida' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-03-19', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'LA MICAELA COFFEE BRAN PANAM         PA', date:'2026-03-19', amt:3.6, cat:'Comida' },
+    { bank:'bg', name:'PIZZA VERACE           PANAM         PA', date:'2026-03-19', amt:31.59, cat:'Comida' },
+    { bank:'bg', name:'WI-FI ONBOARD LAN      WIFIONBOARD.C IL', date:'2026-03-20', amt:11.25, cat:'Otros' },
+    { bank:'bg', name:'UBER   *TRIP           HELP.UBER.COM NL', date:'2026-03-20', amt:2.66, cat:'Transporte' },
+    { bank:'bg', name:'UBER   *TRIP           HELP.UBER.COM NL', date:'2026-03-20', amt:7.08, cat:'Transporte' },
+    { bank:'bg', name:'RAFAEL RESTAURANTE     Miraflores    PE', date:'2026-03-20', amt:73.61, cat:'Supermercado' },
+    { bank:'bg', name:'IZI*DEMO CAFE          LIMA          PE', date:'2026-03-20', amt:24.27, cat:'Comida' },
+    { bank:'bg', name:'LA MAR                 LIMA          PE', date:'2026-03-20', amt:98.96, cat:'Comida' },
+    { bank:'bg', name:'UBER   *TRIP           HELP.UBER.COM NL', date:'2026-03-21', amt:4.12, cat:'Transporte' },
+    { bank:'bg', name:'IZI*ARTESANIAS F Y G   LIMA          PE', date:'2026-03-21', amt:8.88, cat:'Supermercado' },
+    { bank:'bg', name:'IZI*HUACACHINA 9       LIMA          PE', date:'2026-03-21', amt:9.33, cat:'Comida' },
+    { bank:'bg', name:'TORI POLLERIA          LIMA          PE', date:'2026-03-21', amt:15.92, cat:'Comida' },
+    { bank:'bg', name:'UBER   *TRIP           HELP.UBER.COM NL', date:'2026-03-22', amt:2.34, cat:'Transporte' },
+    { bank:'bg', name:'UBER   *TRIP           HELP.UBER.COM NL', date:'2026-03-22', amt:3.22, cat:'Transporte' },
+    { bank:'bg', name:'IZI*DEMO CAFE          LIMA          PE', date:'2026-03-22', amt:16.85, cat:'Comida' },
+    { bank:'bg', name:'DUTY FREE LAGARDERE SA CALLAO        PE', date:'2026-03-22', amt:37.0, cat:'Compras' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-03-23', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-03-24', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'ESPEZIAK               PANAMA        PA', date:'2026-03-24', amt:44.07, cat:'Comida' },
+    { bank:'bg', name:'CASA BRUJA TAP ROOM    PANAMA        PA', date:'2026-03-25', amt:30.5, cat:'Compras' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-03-26', amt:6.05, cat:'Transporte' },
+    { bank:'bg', name:'STARBUCKS COFFEE COSTA PARQUE LEFEVR PA', date:'2026-03-26', amt:10.1, cat:'Comida' },
+    { bank:'bg', name:'NACIONSSHI CDE         JUAN DIAZ     PA', date:'2026-03-26', amt:13.73, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-03-27', amt:8.23, cat:'Transporte' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-03-27', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'BOTANICA               PANAMA        PA', date:'2026-03-27', amt:38.03, cat:'Comida' },
+    { bank:'bg', name:'1867025 MELO PET GARDE JUAN DIAZ     PA', date:'2026-03-28', amt:28.57, cat:'Compras' },
+    { bank:'bg', name:'ACHA-COSTA DEL ESTE    PANAMA        PA', date:'2026-03-31', amt:126.95, cat:'Comida' },
+    { bank:'bg', name:'SANTA MARIA C. CLUB JD PANAMA        PA', date:'2026-03-31', amt:12.84, cat:'Comida' },
+    { bank:'bg', name:'ATELIER M              667-71808     PA', date:'2026-03-31', amt:56.71, cat:'Compras' },
+  ]},
+  '2026-04': { label: 'Abril 2026', short: 'Abr', tx: [
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-04-01', amt:4.8, cat:'Comida' },
+    { bank:'bg', name:'ANTI BURGER            PANAMA        PA', date:'2026-04-01', amt:28.05, cat:'Comida' },
+    { bank:'bg', name:'KAZOKU SUSHI TRUCK     PARQUE LEFEVR PA', date:'2026-04-01', amt:40.06, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Dinastia Tan www.pedidosya PA', date:'2026-04-02', amt:42.08, cat:'Supermercado' },
+    { bank:'bg', name:'MINI SUPER MARKET CORO PANAM  OESTE  PA', date:'2026-04-02', amt:45.5, cat:'Supermercado' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-04-06', amt:4.5, cat:'Comida' },
+    { bank:'bg', name:'SEGURO DE FRAUDE', date:'2026-04-07', amt:3.5, cat:'Seguros' },
+    { bank:'bg', name:'SEGURO DE DESGRAVAMEN', date:'2026-04-07', amt:1.15, cat:'Seguros' },
+    { bank:'bg', name:'BISTRO MKT             PANAMA        PA', date:'2026-04-07', amt:7.13, cat:'Comida' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-04-08', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'SHERATON LOBBY BAR     PANAMA        PA', date:'2026-04-09', amt:67.28, cat:'Comida' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-04-10', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'MENDO COFFEE COMPANY   PANAMA        PA', date:'2026-04-11', amt:23.54, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Tziki Llano  www.pedidosya PA', date:'2026-04-13', amt:13.2, cat:'Supermercado' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-04-14', amt:6.66, cat:'Transporte' },
+    { bank:'bg', name:'DELTA COSTA DEL ESTE   PANAMA        PA', date:'2026-04-14', amt:38.0, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-04-15', amt:7.83, cat:'Transporte' },
+    { bank:'bg', name:'ROKAMADOUR             PANAM         PA', date:'2026-04-15', amt:4.0, cat:'Comida' },
+    { bank:'bg', name:'ATHANASIOU OCEAN MALL  PANAM         PA', date:'2026-04-15', amt:8.5, cat:'Comida' },
+    { bank:'bg', name:'PIZZA VERACE           PANAM         PA', date:'2026-04-15', amt:45.63, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-04-16', amt:4.86, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-04-16', amt:5.98, cat:'Transporte' },
+    { bank:'bg', name:'BISTRO MKT             PANAMA        PA', date:'2026-04-16', amt:5.94, cat:'Comida' },
+    { bank:'bg', name:'GAMBOA BAKING CO       PANAMA        PA', date:'2026-04-17', amt:23.85, cat:'Comida' },
+    { bank:'bg', name:'INVERSIONES VALEHO     PANAMA        PA', date:'2026-04-18', amt:6.85, cat:'Comida' },
+    { bank:'bg', name:'UBER EATS              PANAM         PA', date:'2026-04-18', amt:19.08, cat:'Comida' },
+    { bank:'bg', name:'FELIPE MOTTA W S COSTA PANAMA        PA', date:'2026-04-19', amt:55.45, cat:'Supermercado' },
+    { bank:'bg', name:'LONSHERA S.A.          PANAMA        PA', date:'2026-04-19', amt:86.58, cat:'Comida' },
+    { bank:'bg', name:'FARMACIA ARROCHA COSTA PANAM         PA', date:'2026-04-20', amt:51.64, cat:'Salud y Belleza' },
+    { bank:'bg', name:'MISCELLANY             PANAMA        PA', date:'2026-04-20', amt:64.2, cat:'Compras' },
+    { bank:'bg', name:'ESTACION DELTA COSTA D PANAM         PA', date:'2026-04-21', amt:26.31, cat:'Transporte' },
+    { bank:'bg', name:'AREPADICTOS COSTA DEL  PANAM         PA', date:'2026-04-21', amt:9.25, cat:'Comida' },
+    { bank:'bg', name:'BISTRO MKT             PANAMA        PA', date:'2026-04-21', amt:20.19, cat:'Comida' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-04-23', amt:3.47, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-04-23', amt:5.8, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-04-23', amt:6.97, cat:'Transporte' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-04-23', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'UNIDO COFFEE ROASTERS  PANAM         PA', date:'2026-04-23', amt:36.85, cat:'Comida' },
+    { bank:'bg', name:'BISTRO MKT             PANAMA        PA', date:'2026-04-24', amt:21.33, cat:'Comida' },
+    { bank:'bg', name:'PAGUELO FACIL          BELLA VISTA   PA', date:'2026-04-24', amt:4.0, cat:'Compras' },
+    { bank:'bg', name:'PAGUELO FACIL          BELLA VISTA   PA', date:'2026-04-24', amt:5.35, cat:'Compras' },
+    { bank:'bg', name:'FELIPE MOTTA WINE STOR PANAM         PA', date:'2026-04-24', amt:59.25, cat:'Compras' },
+    { bank:'bg', name:'FELIPE MOTTA WINE STOR PANAM         PA', date:'2026-04-24', amt:191.36, cat:'Compras' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-04-25', amt:2.93, cat:'Transporte' },
+    { bank:'bg', name:'FOODIE MARKET PLZ COME PANAM         PA', date:'2026-04-25', amt:0.78, cat:'Supermercado' },
+    { bank:'bg', name:'LA MICHOACANA SANTA MA JUAN DIAZ     PA', date:'2026-04-27', amt:5.0, cat:'Comida' },
+    { bank:'bg', name:'FASHION FITNESS RETAIL PANAMA        PA', date:'2026-04-27', amt:5.35, cat:'Compras' },
+    { bank:'bg', name:'LA MICHOACANA SANTA MA JUAN DIAZ     PA', date:'2026-04-28', amt:1.0, cat:'Comida' },
+    { bank:'bg', name:'LA MICHOACANA SANTA MA JUAN DIAZ     PA', date:'2026-04-28', amt:2.0, cat:'Comida' },
+    { bank:'bg', name:'SANTA MARIA C. CLUB JD PANAMA        PA', date:'2026-04-28', amt:12.84, cat:'Comida' },
+    { bank:'bg', name:'LA MICHOACANA SANTA MA JUAN DIAZ     PA', date:'2026-04-29', amt:2.0, cat:'Comida' },
+    { bank:'bg', name:'ROKAMADOUR             PANAM         PA', date:'2026-04-29', amt:8.0, cat:'Comida' },
+    { bank:'bg', name:'A TO Z                 PANAM         PA', date:'2026-04-29', amt:48.15, cat:'Comida' },
+    { bank:'bg', name:'LA MICHOACANA SANTA MA JUAN DIAZ     PA', date:'2026-04-30', amt:2.0, cat:'Comida' },
+    { bank:'bg', name:'JADE GARDEN ASIAN CUSI PANAMA        PA', date:'2026-04-30', amt:66.86, cat:'Comida' },
+  ]},
+  '2026-05': { label: 'Mayo 2026', short: 'May', tx: [
+    { bank:'bg', name:'RIBA SMITH COSTA DEL E PANAM         PA', date:'2026-05-01', amt:12.52, cat:'Supermercado' },
+    { bank:'bg', name:'PLAYTOMIC.IO 803BBB0E  MADRID        ES', date:'2026-05-03', amt:15.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'MENDO COFFEE COMPANY   PANAMA        PA', date:'2026-05-03', amt:59.67, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO AA4200FD  MADRID        ES', date:'2026-05-04', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'PF* Kor House          PANAMA        PA', date:'2026-05-04', amt:0.1, cat:'Salud y Belleza' },
+    { bank:'bg', name:'PF* Kor House          PANAMA        PA', date:'2026-05-04', amt:85.6, cat:'Salud y Belleza' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-05-05', amt:15.18, cat:'Transporte' },
+    { bank:'bg', name:'PedidosYa*Extra        www.pedidosya PA', date:'2026-05-05', amt:0.97, cat:'Supermercado' },
+    { bank:'bg', name:'PLAYTOMIC.IO 2B5FA071  MADRID        ES', date:'2026-05-06', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'LA MICHOACANA SANTA MA PANAMA        PA', date:'2026-05-06', amt:2.0, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Supermercado www.pedidosya PA', date:'2026-05-06', amt:4.98, cat:'Supermercado' },
+    { bank:'bg', name:'BISTRO MKT             PANAMA        PA', date:'2026-05-06', amt:9.74, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-05-06', amt:0.57, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-05-06', amt:7.11, cat:'Transporte' },
+    { bank:'bg', name:'SEGURO DE FRAUDE', date:'2026-05-07', amt:3.5, cat:'Seguros' },
+    { bank:'bg', name:'SEGURO DE DESGRAVAMEN', date:'2026-05-07', amt:2.59, cat:'Seguros' },
+    { bank:'bg', name:'LA RANA DORADA COSTA D JUAN DIAZ     PA', date:'2026-05-07', amt:118.52, cat:'Comida' },
+    { bank:'bg', name:'FARMACIA ARROCHA COSTA PANAM         PA', date:'2026-05-08', amt:137.33, cat:'Salud y Belleza' },
+    { bank:'bg', name:'LA MICHOACANA          PANAMA        PA', date:'2026-05-08', amt:2.0, cat:'Supermercado' },
+    { bank:'bg', name:'KITCHEN                PANAM         PA', date:'2026-05-08', amt:43.88, cat:'Comida' },
+    { bank:'bg', name:'RESTAURANTE ATOPE      PANAMA        PA', date:'2026-05-08', amt:174.33, cat:'Comida' },
+    { bank:'bg', name:'PAGUELO FACIL          BELLA VISTA   PA', date:'2026-05-08', amt:21.4, cat:'Compras' },
+    { bank:'bg', name:'GRAND DELI GOURMET SUC PANAM  OESTE  PA', date:'2026-05-09', amt:84.6, cat:'Supermercado' },
+    { bank:'bg', name:'RESTAURANTE EL PAMPERO PANAM  OESTE  PA', date:'2026-05-09', amt:20.75, cat:'Comida' },
+    { bank:'bg', name:'THE COFFEE BEAN Y TEA  PANAM         PA', date:'2026-05-11', amt:6.25, cat:'Comida' },
+    { bank:'bg', name:'LA MICHOACANA SANTA MA PANAMA        PA', date:'2026-05-12', amt:2.0, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Sanguches By www.pedidosya PA', date:'2026-05-12', amt:39.95, cat:'Supermercado' },
+    { bank:'bg', name:'SANTA MARIA C. CLUB JD PANAMA        PA', date:'2026-05-12', amt:12.84, cat:'Comida' },
+    { bank:'bg', name:'LA MICHOACANA SANTA MA PANAMA        PA', date:'2026-05-13', amt:2.0, cat:'Supermercado' },
+    { bank:'bg', name:'GRAND DELI GOURMET SUC PANAM         PA', date:'2026-05-13', amt:9.6, cat:'Supermercado' },
+    { bank:'bg', name:'CENTRAL TAPROOM        PANAMA        PA', date:'2026-05-13', amt:24.57, cat:'Comida' },
+    { bank:'bg', name:'LA MICHOACANA SANTA MA PANAMA        PA', date:'2026-05-14', amt:4.0, cat:'Supermercado' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-05-15', amt:6.89, cat:'Transporte' },
+    { bank:'bg', name:'SKY KITCHENS A DOMICIL PANAM         PA', date:'2026-05-15', amt:11.98, cat:'Comida' },
+    { bank:'bg', name:'GRUPO AMANO, S.A.      PANAMA        PA', date:'2026-05-15', amt:70.2, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-05-16', amt:14.42, cat:'Transporte' },
+    { bank:'bg', name:'MCDONALDS CALLE 50 P04 PANAM         PA', date:'2026-05-16', amt:13.94, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Cafe Unido M www.pedidosya PA', date:'2026-05-17', amt:17.5, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Tre Scalini  www.pedidosya PA', date:'2026-05-17', amt:28.84, cat:'Supermercado' },
+    { bank:'bg', name:'JADE GARDEN ASIAN CUSI PANAMA        PA', date:'2026-05-17', amt:42.72, cat:'Comida' },
+    { bank:'bg', name:'PAGUELO FACIL          BELLA VISTA   PA', date:'2026-05-17', amt:4.0, cat:'Compras' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-05-18', amt:6.4, cat:'Transporte' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-05-18', amt:55.62, cat:'Transporte' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-05-18', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'SKY KITCHENS A DOMICIL PANAM         PA', date:'2026-05-19', amt:8.98, cat:'Comida' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-05-20', amt:4.27, cat:'Transporte' },
+    { bank:'bg', name:'KAZOKU SUSHI DORADO    ANCON         PA', date:'2026-05-20', amt:104.13, cat:'Comida' },
+    { bank:'bg', name:'WORLD PADEL PMA        JUAN DIAZ     PA', date:'2026-05-20', amt:27.84, cat:'Entretenimiento' },
+    { bank:'bg', name:'CHUNK TOCUMEN          PANAM         PA', date:'2026-05-22', amt:35.25, cat:'Transporte' },
+    { bank:'bg', name:'Holafly                Dublin        IE', date:'2026-05-23', amt:30.1, cat:'Suscripciones' },
+    { bank:'bg', name:'PedidosYa*Market       www.pedidosya PA', date:'2026-05-23', amt:7.48, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Grand Deli G www.pedidosya PA', date:'2026-05-23', amt:10.58, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Grand Deli G https://www.p PA', date:'2026-05-23', amt:19.14, cat:'Comida' },
+    { bank:'bg', name:'UBER   *TRIP           8005928996    CA', date:'2026-05-24', amt:12.25, cat:'Transporte' },
+    { bank:'bg', name:'UBER   *TRIP           8005928996    CA', date:'2026-05-28', amt:8.84, cat:'Transporte' },
+    { bank:'bg', name:'UBER   *TRIP           8005928996    CA', date:'2026-05-28', amt:23.18, cat:'Transporte' },
+    { bank:'bg', name:'UBER   *TRIP           8005928996    CA', date:'2026-05-28', amt:30.16, cat:'Transporte' },
+    { bank:'bg', name:'MNE*95022691Moneynet_S Seriate       IT', date:'2026-05-28', amt:1.8, cat:'Comida' },
+    { bank:'bg', name:'MNE*95022691Moneynet_S Seriate       IT', date:'2026-05-28', amt:1.8, cat:'Comida' },
+    { bank:'bg', name:'MNE*95022691Moneynet_S Seriate       IT', date:'2026-05-28', amt:1.93, cat:'Comida' },
+    { bank:'bg', name:'CAPRI MIA              ANACAPRI      IT', date:'2026-05-29', amt:600.64, cat:'Viajes' },
+  ]},
+  '2026-06': { label: 'Junio 2026', short: 'Jun', tx: [
+    { bank:'bg', name:'LA MICHOACANA - COSTA  PANAMA        PA', date:'2026-06-01', amt:2.0, cat:'Supermercado' },
+    { bank:'bg', name:'LA MICHOACANA - COSTA  PANAMA        PA', date:'2026-06-02', amt:1.5, cat:'Supermercado' },
+    { bank:'bg', name:'BUSMEN SA (BOTON)      PANAM  OESTE  PA', date:'2026-06-03', amt:330.0, cat:'Transporte' },
+    { bank:'bg', name:'LA MICHOACANA - COSTA  PANAMA        PA', date:'2026-06-03', amt:2.0, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Market       www.pedidosya PA', date:'2026-06-03', amt:12.08, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Hong Kong Ba www.pedidosya PA', date:'2026-06-04', amt:54.39, cat:'Supermercado' },
+    { bank:'bg', name:'PITA & PIE AEROPUERTO, PANAMA        PA', date:'2026-06-04', amt:4.0, cat:'Comida' },
+    { bank:'bg', name:'PETIT GOURMET (KIOSCO) Panam         PA', date:'2026-06-04', amt:5.95, cat:'Comida' },
+    { bank:'bg', name:'PITA & PIE AEROPUERTO, PANAMA        PA', date:'2026-06-04', amt:13.0, cat:'Comida' },
+    { bank:'bg', name:'RESTAURANTE ATOPE      PANAMA        PA', date:'2026-06-04', amt:349.83, cat:'Comida' },
+    { bank:'bg', name:'Aero Kiosco T3         Panam         PA', date:'2026-06-04', amt:7.2, cat:'Transporte' },
+    { bank:'bg', name:'FONERICO (CASA ESCONDI PANAMA        PA', date:'2026-06-05', amt:98.28, cat:'Comida' },
+    { bank:'bg', name:'SEGURO DE FRAUDE', date:'2026-06-07', amt:3.5, cat:'Seguros' },
+    { bank:'bg', name:'SEGURO DE DESGRAVAMEN', date:'2026-06-07', amt:2.05, cat:'Seguros' },
+    { bank:'bg', name:'FREQUENCY SOUND BAR    PANAM         PA', date:'2026-06-07', amt:42.12, cat:'Comida' },
+    { bank:'bg', name:'RICOMINCIARE           PANAM         PA', date:'2026-06-07', amt:42.51, cat:'Comida' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-06-08', amt:5.18, cat:'Transporte' },
+    { bank:'bg', name:'LA MICHOACANA - COSTA  PANAMA        PA', date:'2026-06-08', amt:2.0, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Farmhouse Co www.pedidosya PA', date:'2026-06-09', amt:55.37, cat:'Supermercado' },
+    { bank:'bg', name:'SANTA MARIA C. CLUB JD PANAMA        PA', date:'2026-06-09', amt:12.84, cat:'Comida' },
+    { bank:'bg', name:'MORE THAN COFFEE       PANAM         PA', date:'2026-06-10', amt:2.25, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-06-11', amt:11.84, cat:'Transporte' },
+    { bank:'bg', name:'PRIMAVERA TERRACE      PANAM         PA', date:'2026-06-11', amt:80.73, cat:'Comida' },
+    { bank:'bg', name:'CLICK PARKING PANAMA   PANAM         PA', date:'2026-06-12', amt:7.85, cat:'Transporte' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-06-13', amt:113.55, cat:'Transporte' },
+    { bank:'bg', name:'BOTANICA               PANAMA        PA', date:'2026-06-13', amt:107.35, cat:'Comida' },
+    { bank:'bg', name:'LUCKY CLOVER           TORONTO       ON', date:'2026-06-17', amt:8.84, cat:'Comida' },
+    { bank:'bg', name:'TORONTO STADIUM        TORONTO       ON', date:'2026-06-17', amt:17.47, cat:'Entretenimiento' },
+    { bank:'bg', name:'TORONTO STADIUM        TORONTO       ON', date:'2026-06-17', amt:41.84, cat:'Entretenimiento' },
+    { bank:'bg', name:'STARBUCKS COFFEE #7083 TORONTO       ON', date:'2026-06-18', amt:3.02, cat:'Comida' },
+    { bank:'bg', name:'MAPLE LEAF PLACE       NIAGARA FALLS ON', date:'2026-06-19', amt:15.49, cat:'Comida' },
+    { bank:'bg', name:'MAPLE LEAF PLACE       NIAGARA FALLS ON', date:'2026-06-19', amt:15.5, cat:'Comida' },
+    { bank:'bg', name:'KELSEYS 7635           NIAGARA FALLS ON', date:'2026-06-19', amt:18.04, cat:'Comida' },
+    { bank:'bg', name:'STARBUCKS COFFEE #7083 TORONTO       ON', date:'2026-06-19', amt:22.08, cat:'Comida' },
+    { bank:'bg', name:'TABLE ROCK COMPLEX - R NIAGARA FALLS ON', date:'2026-06-19', amt:4.12, cat:'Compras' },
+    { bank:'bg', name:'VIA RAIL CANADA INC    TORONTO       ON', date:'2026-06-20', amt:41.22, cat:'Transporte' },
+    { bank:'bg', name:'TULUM MEXICAN RESTAURA TORONTO       ON', date:'2026-06-20', amt:14.6, cat:'Comida' },
+    { bank:'bg', name:'TULUM MEXICAN RESTAURA TORONTO       ON', date:'2026-06-20', amt:30.64, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-06-20', amt:6.67, cat:'Transporte' },
+    { bank:'bg', name:'SP DAVIDSTEA           MONT-ROYAL    QC', date:'2026-06-21', amt:3.78, cat:'Supermercado' },
+    { bank:'bg', name:'CAFE D\'ARAGON          MONTREAL      QC', date:'2026-06-21', amt:6.56, cat:'Comida' },
+    { bank:'bg', name:'DOUBLE TREE BY HILTON  TORONTO       ON', date:'2026-06-23', amt:2.91, cat:'Viajes' },
+    { bank:'bg', name:'PRESTO FARE/S27GMJ5DWM TORONTO       ON', date:'2026-06-23', amt:2.4, cat:'Transporte' },
+    { bank:'bg', name:'SQ *FIFA FAN FESTIVAL  Toronto       ON', date:'2026-06-23', amt:11.52, cat:'Comida' },
+    { bank:'bg', name:'SQ *FIFA FAN FESTIVAL  Toronto       ON', date:'2026-06-23', amt:13.6, cat:'Comida' },
+    { bank:'bg', name:'TOWN CRIER             TORONTO       ON', date:'2026-06-23', amt:37.86, cat:'Comida' },
+    { bank:'bg', name:'COCA COLA BRAMPTON ON  BRAMPTON      ON', date:'2026-06-24', amt:3.09, cat:'Comida' },
+    { bank:'bg', name:'COCA COLA BRAMPTON ON  BRAMPTON      ON', date:'2026-06-24', amt:3.09, cat:'Comida' },
+    { bank:'bg', name:'COCA COLA BRAMPTON ON  BRAMPTON      ON', date:'2026-06-24', amt:3.82, cat:'Comida' },
+    { bank:'bg', name:'YYZ 1812 Relay         Mississauga   ON', date:'2026-06-24', amt:3.78, cat:'Compras' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-06-25', amt:2.13, cat:'Transporte' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-06-25', amt:2.13, cat:'Transporte' },
+    { bank:'bg', name:'PedidosYa*Capricho Coc www.pedidosya PA', date:'2026-06-25', amt:13.61, cat:'Supermercado' },
+    { bank:'bg', name:'FARMACIA ARROCHA COSTA PANAM         PA', date:'2026-06-26', amt:36.86, cat:'Salud y Belleza' },
+    { bank:'bg', name:'YOGEN FRUZ TOWN CENTER PANAM         PA', date:'2026-06-26', amt:12.65, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Hong Kong Ba www.pedidosya PA', date:'2026-06-26', amt:22.89, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Laoban       www.pedidosya PA', date:'2026-06-27', amt:10.79, cat:'Supermercado' },
+    { bank:'bg', name:'CINEPOLIS DULCERIA SOH PANAMA        PA', date:'2026-06-28', amt:19.45, cat:'Entretenimiento' },
+    { bank:'bg', name:'ASAP TMP  -I-          BILLING@ASAP5 PA', date:'2026-06-29', amt:22.62, cat:'Transporte' },
+    { bank:'bg', name:'THE COFFEE BEAN Y TEA  PANAM         PA', date:'2026-06-29', amt:5.5, cat:'Comida' },
+    { bank:'bg', name:'ASADOS GABYDANA AERO   TOCUMEN       PA', date:'2026-06-29', amt:6.0, cat:'Transporte' },
+    { bank:'bg', name:'UBER   *TRIP           HELP.UBER.COM NL', date:'2026-06-30', amt:2.94, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-06-30', amt:3.53, cat:'Transporte' },
+    { bank:'bg', name:'MEDIO TIEMPO           PANAM         PA', date:'2026-06-30', amt:13.75, cat:'Comida' },
+    { bank:'bg', name:'GENTILE CAFE GOURMET   BELLA VISTA   PA', date:'2026-06-30', amt:28.08, cat:'Comida' },
+  ]},
+  '2026-07': { label: 'Julio 2026', short: 'Jul', tx: [
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-07-02', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'BISTRO MKT             PANAMA        PA', date:'2026-07-02', amt:9.26, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Hong Kong Ba www.pedidosya PA', date:'2026-07-03', amt:37.17, cat:'Supermercado' },
+    { bank:'bg', name:'REST BAR PARRILLADA JI PANAMA        PA', date:'2026-07-03', amt:28.67, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Cafe Unido C www.pedidosya PA', date:'2026-07-04', amt:19.86, cat:'Supermercado' },
+    { bank:'bg', name:'RENAISSANCE SAO PAULO  SAO PAULO     BR', date:'2026-07-05', amt:8.56, cat:'Viajes' },
+    { bank:'bg', name:'RENAISSANCE SAO PAULO  SAO PAULO     BR', date:'2026-07-05', amt:31.32, cat:'Viajes' },
+    { bank:'bg', name:'KOPENHAGEN  SHOPPING   SAO PAULO     BR', date:'2026-07-05', amt:3.97, cat:'Supermercado' },
+    { bank:'bg', name:'Bacio di Latte-LJ0009  Sao Paulo     BR', date:'2026-07-06', amt:4.78, cat:'Comida' },
+    { bank:'bg', name:'SEGURO DE FRAUDE', date:'2026-07-07', amt:3.5, cat:'Seguros' },
+    { bank:'bg', name:'SEGURO DE DESGRAVAMEN', date:'2026-07-07', amt:1.42, cat:'Seguros' },
+    { bank:'bg', name:'WI-FI ONBOARD TAM      BELA VISTA    BR', date:'2026-07-07', amt:2.01, cat:'Otros' },
+    { bank:'bg', name:'WI-FI ONBOARD TAM      BELA VISTA    BR', date:'2026-07-07', amt:8.03, cat:'Otros' },
+    { bank:'bg', name:'MERPAGO*2006SA         EZEIZA        AR', date:'2026-07-07', amt:66.7, cat:'Comida' },
+    { bank:'bg', name:'BUCO POLLO COSTA DEL E PANAMA        PA', date:'2026-07-08', amt:27.59, cat:'Comida' },
+    { bank:'bg', name:'LA MALAGUENA           PANAM         PA', date:'2026-07-08', amt:52.65, cat:'Comida' },
+    { bank:'bg', name:'COFFEE & VENDING PANAM PARQUE LEFEVR PA', date:'2026-07-09', amt:1.0, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Hong Kong Ba www.pedidosya PA', date:'2026-07-10', amt:161.88, cat:'Supermercado' },
+    { bank:'bg', name:'FARMHOUSE              PANAMA        PA', date:'2026-07-10', amt:5.0, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-07-11', amt:7.49, cat:'Transporte' },
+    { bank:'bg', name:'LA PAPA COSTA DEL ESTE PANAMA        PA', date:'2026-07-11', amt:32.18, cat:'Comida' },
+    { bank:'bg', name:'GRUPO AMANO, S.A.      PANAMA        PA', date:'2026-07-11', amt:45.73, cat:'Comida' },
+    { bank:'bg', name:'SANTA MARIA C. CLUB JD PANAMA        PA', date:'2026-07-11', amt:12.84, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO 5B80FB48  MADRID        ES', date:'2026-07-12', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'PedidosYa*Cafe Unido C https://www.p PA', date:'2026-07-12', amt:14.35, cat:'Comida' },
+    { bank:'bg', name:'WORLD PADEL PMA        JUAN DIAZ     PA', date:'2026-07-12', amt:2.14, cat:'Entretenimiento' },
+    { bank:'bg', name:'LAB CLINICO FERNANDEZ  PANAMA        PA', date:'2026-07-13', amt:16.0, cat:'Salud y Belleza' },
+    { bank:'bg', name:'BAHIA MOTORS GEELY AUT PANAM         PA', date:'2026-07-14', amt:17.5, cat:'Comida' },
+    { bank:'bg', name:'JADE GARDEN ASIAN CUSI PANAMA        PA', date:'2026-07-14', amt:32.85, cat:'Comida' },
+    { bank:'bg', name:'COPAAIR MILES BY PTS   844-287-0304  CA', date:'2026-07-15', amt:37.0, cat:'Suscripciones' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-07-15', amt:1.46, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-07-15', amt:2.98, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-07-15', amt:3.0, cat:'Transporte' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-07-15', amt:3.08, cat:'Transporte' },
+    { bank:'bg', name:'MIXOCONCEPT            507-6550909   PA', date:'2026-07-15', amt:34.5, cat:'Compras' },
+    { bank:'bg', name:'BAHIA MOTORS GEELY AUT PANAM         PA', date:'2026-07-16', amt:11.91, cat:'Comida' },
+    { bank:'bg', name:'RESTAURANTE ATOPE      PANAMA        PA', date:'2026-07-16', amt:187.2, cat:'Comida' },
+    { bank:'bg', name:'NISOS                  PANAMA        PA', date:'2026-07-17', amt:83.56, cat:'Comida' },
+    { bank:'bg', name:'DURAN COFFEE STORE SUP PANAMA        PA', date:'2026-07-18', amt:2.7, cat:'Comida' },
+    { bank:'bg', name:'PLAYTOMIC.IO B87B5C16  MADRID        ES', date:'2026-07-19', amt:10.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-07-20', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-07-20', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'PADEL WORLD PANAMA     JUAN DIAZ     PA', date:'2026-07-20', amt:15.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'ASAP TMP  -I-          .             PA', date:'2026-07-21', amt:4.27, cat:'Transporte' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-07-21', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'BAHIA MOTORS GEELY AUT PANAM         PA', date:'2026-07-22', amt:8.75, cat:'Comida' },
+    { bank:'bg', name:'FOODIE MARKET SUC 2    PANAM         PA', date:'2026-07-22', amt:33.33, cat:'Supermercado' },
+    { bank:'bg', name:'OFER MARKET SUC 1      PANAM         PA', date:'2026-07-23', amt:26.55, cat:'Supermercado' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-07-23', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'CASA SANTA             PANAMA        PA', date:'2026-07-23', amt:21.4, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-07-24', amt:9.05, cat:'Transporte' },
+    { bank:'bg', name:'GRAND DELI GOURMET SUC PANAM  OESTE  PA', date:'2026-07-24', amt:14.1, cat:'Supermercado' },
+    { bank:'bg', name:'PedidosYa*Market       www.pedidosya PA', date:'2026-07-24', amt:42.39, cat:'Supermercado' },
+    { bank:'bg', name:'PLAYTOMIC.IO 7ABEB55A  MADRID        ES', date:'2026-07-25', amt:12.5, cat:'Entretenimiento' },
+    { bank:'bg', name:'PLAYTOMIC.IO 8B307B8C  MADRID        ES', date:'2026-07-25', amt:15.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'PedidosYa*Cinepolis To www.pedidosya PA', date:'2026-07-26', amt:11.32, cat:'Supermercado' },
+    { bank:'bg', name:'ASAP TMP  -I-          .             PA', date:'2026-07-28', amt:7.48, cat:'Transporte' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-07-28', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'TOCUMEN  S.A.          PANAMA        PA', date:'2026-07-29', amt:0.8, cat:'Transporte' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-07-29', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*La Yaya Cost www.pedidosya PA', date:'2026-07-30', amt:42.12, cat:'Supermercado' },
+    { bank:'bg', name:'UBER *TRIP HELP.UBER.C help.uber.com NL', date:'2026-07-31', amt:13.26, cat:'Transporte' },
+    { bank:'bg', name:'EPOCA ESPRESSO BAR II  CARTAGENA     CO', date:'2026-07-31', amt:50.12, cat:'Comida' },
+    { bank:'bg', name:'RUMBO CARTAGENA PUBLIC BOGOTA        CO', date:'2026-07-31', amt:8.32, cat:'Compras' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-07-31', amt:12.49, cat:'Transporte' },
+    { bank:'bac', name:'Club Union (membresia mensual)', date:'2026-07-08', amt:261.3, cat:'Club' },
+    { bank:'bac', name:'Sgarbi Bijuterias (Niteroi)', date:'2026-07-06', amt:75.55, cat:'Compras' },
+    { bank:'bac', name:'Misha (Sao Paulo)', date:'2026-07-06', amt:39.74, cat:'Comida' },
+    { bank:'bac', name:'Farm Iguatemi (Sao Paulo)', date:'2026-07-05', amt:67.6, cat:'Compras' },
+    { bank:'bac', name:'Farm Iguatemi (Sao Paulo)', date:'2026-07-05', amt:39.74, cat:'Compras' },
+    { bank:'bac', name:'Seguro Cyber TC', date:'2026-07-04', amt:6.3, cat:'Seguros' },
+    { bank:'bac', name:'Plan Saldos Deuda TC', date:'2026-07-04', amt:2.36, cat:'Seguros' },
+    { bank:'bac', name:'Los Anos Locos (SF Panama)', date:'2026-07-03', amt:307.41, cat:'Comida' },
+    { bank:'bac', name:'Bold.co (Bote)', date:'2026-07-31', amt:625.42, cat:'Entretenimiento' },
+    { bank:'bac', name:'PedidosYa Plus (suscripcion)', date:'2026-07-31', amt:8.99, cat:'Suscripciones' },
+    { bank:'bac', name:'DB Compass (mensajeria)', date:'2026-07-28', amt:1.99, cat:'Transporte' },
+    { bank:'bac', name:'Copa Airlines (NR local)', date:'2026-07-27', amt:123.5, cat:'Viajes' },
+    { bank:'bac', name:'Amazon Mktpl', date:'2026-07-22', amt:38.22, cat:'Compras' },
+    { bank:'bac', name:'Amazon Mktpl', date:'2026-07-22', amt:26.99, cat:'Compras' },
+    { bank:'bac', name:'Anthropic Claude (suscripcion)', date:'2026-07-21', amt:20.0, cat:'Suscripciones' },
+    { bank:'bac', name:'Amazon Mktpl', date:'2026-07-20', amt:9.99, cat:'Compras' },
+    { bank:'bac', name:'Viagogo (tickets evento)', date:'2026-07-20', amt:785.8, cat:'Entretenimiento' },
+    { bank:'bac', name:'Amazon Mktpl', date:'2026-07-19', amt:57.68, cat:'Compras' },
+    { bank:'bac', name:'Bet365 (Gibraltar)', date:'2026-07-18', amt:100.0, cat:'Entretenimiento' },
+    { bank:'bac', name:'Cargo por transaccion en casino', date:'2026-07-18', amt:15.0, cat:'Entretenimiento' },
+    { bank:'bac', name:'Airbnb', date:'2026-07-17', amt:1323.26, cat:'Viajes' },
+    { bank:'bac', name:'Spotify', date:'2026-07-17', amt:6.99, cat:'Suscripciones' },
+    { bank:'bac', name:'Bold.co (Bote)', date:'2026-07-13', amt:312.07, cat:'Entretenimiento' },
+    { bank:'bac', name:'Los Anos Locos (SF Panama)', date:'2026-07-11', amt:429.09, cat:'Comida' },
+    { bank:'bac', name:'Copa Panama Costa del Este (reembolso)', date:'2026-07-13', amt:-72.73, cat:'Viajes' },
+  ]},
+  '2026-08': { label: 'Agosto 2026 (en curso)', short: 'Ago (en curso)', tx: [
+    { bank:'bg', name:'UBER *TRIP HELP.UBER.C help.uber.com NL', date:'2026-08-01', amt:7.24, cat:'Transporte' },
+    { bank:'bg', name:'UBER *TRIP HELP.UBER.C help.uber.com NL', date:'2026-08-01', amt:7.54, cat:'Transporte' },
+    { bank:'bg', name:'UBER *TRIP HELP.UBER.C help.uber.com NL', date:'2026-08-01', amt:7.98, cat:'Transporte' },
+    { bank:'bg', name:'PAYU UBER              11001BOGOTA   CO', date:'2026-08-01', amt:13.99, cat:'Transporte' },
+    { bank:'bg', name:'ALQUIMICO              CARTAGENA     CO', date:'2026-08-01', amt:37.01, cat:'Comida' },
+    { bank:'bg', name:'ALQUIMICO              CARTAGENA     CO', date:'2026-08-01', amt:60.64, cat:'Comida' },
+    { bank:'bg', name:'UBER *TRIP HELP.UBER.C help.uber.com NL', date:'2026-08-02', amt:8.83, cat:'Transporte' },
+    { bank:'bg', name:'CIGARRERIA Y CONFITERI CARTAGENA     CO', date:'2026-08-02', amt:20.38, cat:'Supermercado' },
+    { bank:'bg', name:'JUAN VALDEZ PLAZA BOCA CARTAGENA     CO', date:'2026-08-02', amt:10.75, cat:'Comida' },
+    { bank:'bg', name:'UBER RIDES             PANAM         PA', date:'2026-08-02', amt:13.28, cat:'Transporte' },
+    { bank:'bg', name:'BOTANICA               PANAMA        PA', date:'2026-08-03', amt:29.25, cat:'Comida' },
+    { bank:'bg', name:'BUSINESS PARK COSTA DE PANAM         PA', date:'2026-08-04', amt:2.82, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Dairy Queen  www.pedidosya PA', date:'2026-08-04', amt:34.32, cat:'Supermercado' },
+    { bank:'bg', name:'JADE GARDEN ASIAN CUSI PANAMA        PA', date:'2026-08-04', amt:107.34, cat:'Comida' },
+    { bank:'bg', name:'PARQUE V               PANAMA        PA', date:'2026-08-05', amt:2.5, cat:'Comida' },
+    { bank:'bg', name:'NATUVIVA KITCHEN       PANAM         PA', date:'2026-08-06', amt:6.0, cat:'Comida' },
+    { bank:'bg', name:'NATUVIVA KITCHEN       PANAM         PA', date:'2026-08-06', amt:6.0, cat:'Comida' },
+    { bank:'bg', name:'SEGURO DE FRAUDE', date:'2026-08-07', amt:3.5, cat:'Seguros' },
+    { bank:'bg', name:'SEGURO DE DESGRAVAMEN', date:'2026-08-07', amt:1.65, cat:'Seguros' },
+    { bank:'bg', name:'PedidosYa*Botanica', date:'2026-08-08', amt:78.63, cat:'Comida' },
+    { bank:'bg', name:'Dairy Queen Costa del Este', date:'2026-08-09', amt:2.1, cat:'Comida' },
+    { bank:'bg', name:'Natuviva Kitchen', date:'2026-08-11', amt:3.0, cat:'Comida' },
+    { bank:'bg', name:'Parque V (parking)', date:'2026-08-11', amt:2.5, cat:'Transporte' },
+    { bank:'bg', name:'Natuviva Kitchen', date:'2026-08-12', amt:5.0, cat:'Comida' },
+    { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-08-12', amt:11.81, cat:'Comida' },
+    { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-08-12', amt:1.5, cat:'Comida' },
+    { bank:'bg', name:'Panatickets', date:'2026-08-13', amt:100.0, cat:'Entretenimiento' },
+    { bank:'bg', name:'Duran Coffee Store', date:'2026-08-13', amt:4.0, cat:'Comida' },
+    { bank:'bg', name:'More Than Coffee', date:'2026-08-13', amt:3.25, cat:'Comida' },
+    { bank:'bg', name:'Asap TMP (mensajeria)', date:'2026-08-13', amt:4.27, cat:'Transporte' },
+    { bank:'bg', name:'Centro de Medicina Preventiva', date:'2026-08-13', amt:10.0, cat:'Salud y Belleza' },
+    { bank:'bg', name:'Natural Beverage Company', date:'2026-08-14', amt:10.0, cat:'Comida' },
+    { bank:'bg', name:'PedidosYa*Rock Burger', date:'2026-08-14', amt:27.76, cat:'Comida' },
+    { bank:'bg', name:'Hotel Panamonte (Chiriqui)', date:'2026-08-14', amt:95.77, cat:'Viajes' },
+    { bank:'bg', name:'CopaAir Miles by Points', date:'2026-08-14', amt:37.0, cat:'Suscripciones' },
+    { bank:'bg', name:'Soul Bar', date:'2026-08-14', amt:9.5, cat:'Entretenimiento' },
+    { bank:'bg', name:'Fresas Mary (Alto Boquete)', date:'2026-08-15', amt:15.85, cat:'Comida' },
+    { bank:'bg', name:'Brew Stop (Boquete)', date:'2026-08-15', amt:11.0, cat:'Comida' },
+    { bank:'bg', name:'Heladeria Saoris Ice', date:'2026-08-15', amt:2.0, cat:'Comida' },
+    { bank:'bg', name:'Mezcla Gourmet (Chiriqui)', date:'2026-08-16', amt:12.25, cat:'Comida' },
+    { bank:'bg', name:'Natuviva Kitchen', date:'2026-08-17', amt:3.0, cat:'Comida' },
+    { bank:'bg', name:'Los Anos Locos (Costa del Este)', date:'2026-08-18', amt:221.13, cat:'Comida' },
+    { bank:'bg', name:'Uber Rides', date:'2026-08-18', amt:3.02, cat:'Transporte' },
+    { bank:'bg', name:'Sheraton Lobby Bar', date:'2026-08-19', amt:133.98, cat:'Comida' },
+    { bank:'bg', name:'Sheraton Lobby Bar', date:'2026-08-19', amt:16.05, cat:'Comida' },
+    { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-08-20', amt:11.0, cat:'Comida' },
+    { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-08-20', amt:8.2, cat:'Comida' },
+    { bank:'bac', name:'Loto Serrezuela (Cartagena)', date:'2026-08-02', amt:108.66, cat:'Compras' },
+    { bank:'bac', name:'Review Plaza Bocagrande (Cartagena)', date:'2026-08-02', amt:134.9, cat:'Compras' },
+    { bank:'bac', name:'Canva', date:'2026-08-01', amt:6.49, cat:'Suscripciones' },
+    { bank:'bac', name:'Seguro de Fraude', date:'2026-08-04', amt:6.3, cat:'Seguros' },
+    { bank:'bac', name:'Plan Saldos Deuda', date:'2026-08-04', amt:7.09, cat:'Seguros' },
+    { bank:'bac', name:'Club Union (membresia mensual)', date:'2026-08-07', amt:230.0, cat:'Club' },
+    { bank:'bac', name:'Transferencia OCT (devolucion impuestos Colombia)', date:'2026-08-07', amt:-11.55, cat:'Compras' },
+    { bank:'bac', name:'Transferencia OCT (devolucion impuestos Colombia)', date:'2026-08-06', amt:-14.17, cat:'Compras' },
+    { bank:'bac', name:'Hotel Ladera Chiriqui', date:'2026-08-08', amt:98.01, cat:'Viajes' },
+    { bank:'bac', name:'Paypal *NFLShop.com', date:'2026-08-09', amt:43.99, cat:'Compras' },
+    { bank:'bac', name:'Anthropic (Claude)', date:'2026-08-11', amt:45.0, cat:'Suscripciones' },
+    { bank:'bac', name:'Mixo SA Panam', date:'2026-08-13', amt:188.75, cat:'Compras' },
+    { bank:'bac', name:'Hotel Ladera Chiriqui', date:'2026-08-14', amt:98.01, cat:'Viajes' },
+    { bank:'bac', name:'Spotify Stockholm', date:'2026-08-17', amt:6.99, cat:'Suscripciones' },
+    { bank:'bac', name:'Anthropic Claude (suscripcion)', date:'2026-08-21', amt:20.0, cat:'Suscripciones' },
+    { bank:'bac', name:'Luxury Rentals Madrid', date:'2026-08-21', amt:887.02, cat:'Viajes' },
+  ]},
+};
 
 const gastoCatMeta = {
   "Comida":          { color: "#F5A623", icon: "🍽️" },
@@ -611,7 +1148,7 @@ const gastoCatMeta = {
   "Supermercado":    { color: "#16A87A", icon: "🛒" },
   "Suscripciones":   { color: "#B8720A", icon: "🔁" },
   "Auto":            { color: "#5B6675", icon: "🔧" },
-  "Salud":           { color: "#1BA97F", icon: "🩺" },
+  "Salud y Belleza": { color: "#1BA97F", icon: "🩺" },
   "Seguros":         { color: "#8C5A08", icon: "🛡️" },
   "Club":            { color: "#D4A017", icon: "🎫" },
   "Bote":            { color: "#2D82B5", icon: "🛥️" },
@@ -622,9 +1159,9 @@ const gastoCatMeta = {
 
 /* ================= HELPERS ================= */
 const commas = (n) => { const p = n.toString().split("."); p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ","); return p.join("."); };
-const fmtMoney = (v, sign=false) => { const s = "$"+commas(Math.abs(v).toFixed(2)); return sign ? (v>=0?"+":"-")+s : s; };
+const fmtMoney = (v, sign=false) => { const s = "$"+commas(Math.abs(v).toFixed(1)); return sign ? (v>=0?"+":"-")+s : s; };
 const fmtMoney0 = (v) => "$"+commas(Math.round(Math.abs(v)).toString());
-const fmtPct = (v, sign=true) => { const s = Math.abs(v*100).toFixed(2)+"%"; return sign ? (v>=0?"+":"-")+s : s; };
+const fmtPct = (v, sign=true) => { const s = Math.round(Math.abs(v*100))+"%"; return sign ? (v>=0?"+":"-")+s : s; };
 const cls = (v) => v>=0 ? "pos" : "neg";
 function bankBadge(bankKey, size){ const b=banks[bankKey]; return `<div class="ticker-badge" style="background:${b.wash};color:${b.color};font-size:${size||9.5}px;">${b.code}</div>`; }
 
@@ -640,15 +1177,17 @@ document.getElementById("hdrAmount").textContent = (netWorth<0?"-":"") + fmtMone
 document.getElementById("hdrAmount").style.color = netWorth<0 ? "#FF9A9E" : "#fff";
 
 (function drawMinistrip(){
-  const activos = netWorth + ccTotal;
+  const netWorthR = Math.round(netWorth);
+  const ccTotalR = Math.round(ccTotal);
+  const activosR = netWorthR + ccTotalR; // se deriva de los redondeados, así Activos - Deuda = Patrimonio siempre
   const bankSet = new Set([
     ...savingsByBank.map(g=>g.bankKey),
     ...creditCards.map(c=>c.bankKey),
     dpf.bankKey, brisaMarina.savings.bankKey,
   ]);
   document.getElementById("hdrMinistrip").innerHTML = `
-    <div class="pill"><div class="k">Activos</div><div class="v num">${fmtMoney0(activos)}</div></div>
-    <div class="pill"><div class="k">Deuda</div><div class="v num" style="color:#FF9A9E;">-${fmtMoney0(ccTotal)}</div></div>
+    <div class="pill"><div class="k">Activos</div><div class="v num">${fmtMoney0(activosR)}</div></div>
+    <div class="pill"><div class="k">Deuda</div><div class="v num" style="color:#FF9A9E;">-${fmtMoney0(ccTotalR)}</div></div>
     <div class="pill"><div class="k">Cuentas</div><div class="v">${bankSet.size} bancos</div></div>
   `;
 })();
@@ -777,7 +1316,7 @@ document.getElementById("posList").innerHTML = positions.map(p=>{
   return `
   <div class="posrow">
     <div class="left"><div class="ticker-badge">${p.t}</div>
-      <div><div class="name">${p.t}</div><div class="meta">${p.qty} acc · ${weight.toFixed(1)}% de IBKR</div></div></div>
+      <div><div class="name">${p.t}</div><div class="meta">${p.qty} acc · ${Math.round(weight)}% de IBKR</div></div></div>
     <div class="right"><div class="mval num">${fmtMoney(p.mv)}</div><div class="pnl num ${cls(p.pnl)}">${fmtMoney(p.pnl,true)}</div></div>
   </div>`;
 }).join("");
@@ -797,7 +1336,7 @@ document.getElementById("posList").innerHTML = positions.map(p=>{
   document.getElementById("donut").innerHTML = paths + `<circle cx="${cx}" cy="${cy}" r="${rInner}" fill="#fff"/>`;
   document.getElementById("legend").innerHTML = sectors.map(s=>`
     <div class="legend-row"><div class="lname"><span class="dot" style="background:${s.color};"></span>${s.name}</div>
-      <div class="lval num">${(s.val/total*100).toFixed(1)}%</div></div>`).join("");
+      <div class="lval num">${Math.round(s.val/total*100)}%</div></div>`).join("");
 })();
 
 (function drawPnlBars(){
@@ -814,17 +1353,50 @@ document.getElementById("posList").innerHTML = positions.map(p=>{
   }).join("");
 })();
 
-document.getElementById("otherInvList").innerHTML = otherInvestments.map(o=>`
+document.getElementById("otherInvList").innerHTML = otherInvestments.map((o,idx)=>{
+  const hasDiv = o.dividends && o.dividends.length;
+  const totalDiv = hasDiv ? o.dividends.reduce((s,d)=>s+d.amt,0) : 0;
+  const totalReturn = hasDiv ? totalDiv + (o.val - o.costBasis) : 0;
+  const returnMultiple = hasDiv ? (totalReturn / o.costBasis) : 0;
+  const divRows = hasDiv ? o.dividends.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(d=>`
+    <div class="posrow" style="padding:7px 0;">
+      <div class="left"><div class="meta">${d.date}</div></div>
+      <div class="right"><div class="mval num" style="font-size:12.5px; color:var(--green);">+${fmtMoney0(d.amt)}</div></div>
+    </div>`).join("") : "";
+  return `
   <div class="card" style="margin-bottom:10px;">
-    <div class="posrow" style="border:none; padding:0 0 2px 0;">
+    <div class="posrow inv-toggle" style="border:none; padding:0 0 2px 0; ${hasDiv?'cursor:pointer;':''}" ${hasDiv?`data-toggle-idx="${idx}"`:""}>
       <div class="left"><div class="ticker-badge" style="background:#EEF1F7;color:var(--navy);font-size:9.5px;">${o.name.slice(0,2).toUpperCase()}</div>
-        <div><div class="name">${o.name}</div><div class="meta">Inversión privada</div></div></div>
-      <div class="right"><div class="mval num">${fmtMoney(o.val)}</div></div>
+        <div><div class="name">${o.name}</div><div class="meta">Inversión privada${hasDiv?` · desde ${o.investedDate}`:""}</div></div></div>
+      <div style="display:flex;align-items:center;">
+        <div class="mval num">${fmtMoney0(o.val)}</div>
+        ${hasDiv?`<span class="chev">›</span>`:""}
+      </div>
     </div>
-    <div class="chip-row"><span class="chip ${o.assumed?'due':'rate'}">${o.assumed?'Estimado':'Confirmado'}</span></div>
+    ${hasDiv?`<div class="chip-row"><span class="chip rate">+${fmtMoney0(totalDiv)} en dividendos</span></div>`:""}
+    ${hasDiv?`
+    <div class="inv-detail" style="display:none; border-top:1px solid var(--line); margin-top:10px; padding-top:6px;">
+      <div class="statrow" style="padding:6px 0;"><div class="k">Invertido (${o.investedDate})</div><div class="v num">${fmtMoney0(o.costBasis)}</div></div>
+      <div class="statrow" style="padding:6px 0;"><div class="k">Valor actual</div><div class="v num">${fmtMoney0(o.val)}</div></div>
+      <div class="statrow" style="padding:6px 0;"><div class="k">Dividendos recibidos</div><div class="v num" style="color:var(--green);">+${fmtMoney0(totalDiv)}</div></div>
+      <div class="statrow hero" style="padding:8px 0 2px 0;"><div class="k">Retorno total</div><div class="v num" style="color:var(--green);">+${fmtMoney0(totalReturn)} (${returnMultiple.toFixed(1)}x)</div></div>
+      <div class="meta" style="margin:10px 0 4px 0; font-weight:700; text-transform:uppercase; letter-spacing:.04em; font-size:10px;">Historial de dividendos</div>
+      ${divRows}
+    </div>`:""}
   </div>
-`).join("");
-document.getElementById("otherInvNote").textContent = "Montos confirmados por vos: Cykle $13,000 y Simple IT $10,000.";
+`;
+}).join("");
+document.querySelectorAll("[data-toggle-idx]").forEach(row=>{
+  row.addEventListener("click", ()=>{
+    const card = row.closest(".card");
+    const detail = card.querySelector(".inv-detail");
+    const chev = row.querySelector(".chev");
+    const open = detail.style.display !== "none";
+    detail.style.display = open ? "none" : "block";
+    if(chev) chev.style.transform = open ? "rotate(0deg)" : "rotate(90deg)";
+  });
+});
+document.getElementById("otherInvNote").textContent = "Montos confirmados por vos: Cykle $13,000 y Simple IT $10,000. Cykle todavía no paga dividendos.";
 document.getElementById("pensionList").innerHTML = pension.map(o=>`
   <div class="card" style="margin-bottom:10px;">
     <div class="posrow" style="border:none; padding:0 0 2px 0;">
@@ -888,8 +1460,6 @@ document.getElementById("creditCardList").innerHTML = creditCards.map(c=>{
   if (c.nextPay) chips.push(`<span class="chip due">Próx. pago ${c.nextPay}</span>`);
   if (c.cutDate) chips.push(`<span class="chip due">Corte ${c.cutDate}</span>`);
   if (c.payDate) chips.push(`<span class="chip due">Pago ${c.payDate}</span>`);
-  if (c.miles) chips.push(`<span class="chip rate">${commas(c.miles)} millas</span>`);
-  else chips.push(`<span class="chip rate">Millas ConnectMiles (cant. pendiente)</span>`);
   return `
   <div class="card" style="margin-bottom:10px;">
     <div class="posrow" style="border:none; padding:0 0 2px 0;">
@@ -936,56 +1506,20 @@ brisaNetEl.textContent = fmtMoney(brisaNet, true);
 brisaNetEl.style.color = brisaNet >= 0 ? "#0F7A54" : "#A5282D";
 
 /* ================= GASTOS (por mes + acumulado, persistente) ================= */
-const gastosMeta = { id: "2026-08", label: "8 jul – 3 ago 2026", short: "Jul – Ago" };
 
-const gastosAgostoEnCurso = [
-  { bank:'bg', name:'Frequency Sound Bar', date:'2026-08-06', amt:416.52, cat:'Comida' },
-  { bank:'bg', name:'Uber Rides', date:'2026-08-06', amt:3.06, cat:'Transporte' },
-  { bank:'bg', name:'Uber Rides', date:'2026-08-06', amt:26.69, cat:'Transporte' },
-  { bank:'bg', name:'PedidosYa*Laoban', date:'2026-08-06', amt:10.79, cat:'Comida' },
-  { bank:'bg', name:'PedidosYa*Botanica', date:'2026-08-08', amt:78.63, cat:'Comida' },
-  { bank:'bg', name:'Dairy Queen Costa del Este', date:'2026-08-09', amt:2.1, cat:'Comida' },
-  { bank:'bg', name:'Natuviva Kitchen', date:'2026-08-11', amt:3.0, cat:'Comida' },
-  { bank:'bg', name:'Parque V (parking)', date:'2026-08-11', amt:2.5, cat:'Transporte' },
-  { bank:'bg', name:'Natuviva Kitchen', date:'2026-08-12', amt:5.0, cat:'Comida' },
-  { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-08-12', amt:11.81, cat:'Comida' },
-  { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-08-12', amt:1.5, cat:'Comida' },
-  { bank:'bg', name:'Panatickets', date:'2026-08-13', amt:100.0, cat:'Entretenimiento' },
-  { bank:'bg', name:'Duran Coffee Store', date:'2026-08-13', amt:4.0, cat:'Comida' },
-  { bank:'bg', name:'More Than Coffee', date:'2026-08-13', amt:3.25, cat:'Comida' },
-  { bank:'bg', name:'Asap TMP (mensajeria)', date:'2026-08-13', amt:4.27, cat:'Transporte' },
-  { bank:'bg', name:'Centro de Medicina Preventiva', date:'2026-08-13', amt:10.0, cat:'Salud' },
-  { bank:'bg', name:'Natural Beverage Company', date:'2026-08-14', amt:10.0, cat:'Comida' },
-  { bank:'bg', name:'PedidosYa*Rock Burger', date:'2026-08-14', amt:27.76, cat:'Comida' },
-  { bank:'bg', name:'Hotel Panamonte (Chiriqui)', date:'2026-08-14', amt:95.77, cat:'Viajes' },
-  { bank:'bg', name:'CopaAir Miles by Points', date:'2026-08-14', amt:37.0, cat:'Suscripciones' },
-  { bank:'bg', name:'Soul Bar', date:'2026-08-14', amt:9.5, cat:'Entretenimiento' },
-  { bank:'bg', name:'Fresas Mary (Alto Boquete)', date:'2026-08-15', amt:15.85, cat:'Comida' },
-  { bank:'bg', name:'Brew Stop (Boquete)', date:'2026-08-15', amt:11.0, cat:'Comida' },
-  { bank:'bg', name:'Heladeria Saoris Ice', date:'2026-08-15', amt:2.0, cat:'Comida' },
-  { bank:'bg', name:'Mezcla Gourmet (Chiriqui)', date:'2026-08-16', amt:12.25, cat:'Comida' },
-  { bank:'bg', name:'Natuviva Kitchen', date:'2026-08-17', amt:3.0, cat:'Comida' },
-  { bank:'bg', name:'Los Anos Locos (Costa del Este)', date:'2026-08-18', amt:221.13, cat:'Comida' },
-  { bank:'bg', name:'Uber Rides', date:'2026-08-18', amt:3.02, cat:'Transporte' },
-  { bank:'bg', name:'Sheraton Lobby Bar', date:'2026-08-19', amt:133.98, cat:'Comida' },
-  { bank:'bg', name:'Sheraton Lobby Bar', date:'2026-08-19', amt:16.05, cat:'Comida' },
-  { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-08-20', amt:11.0, cat:'Comida' },
-  { bank:'bg', name:'Bahia Motors Geely (coffee shop)', date:'2026-08-20', amt:8.2, cat:'Comida' },
-  { bank:'bac', name:'Seguro de Fraude', date:'2026-08-04', amt:6.3, cat:'Seguros' },
-  { bank:'bac', name:'Plan Saldos Deuda', date:'2026-08-04', amt:7.09, cat:'Seguros' },
-  { bank:'bac', name:'Club Union (membresia mensual)', date:'2026-08-07', amt:230.0, cat:'Club' },
-  { bank:'bac', name:'Transferencia OCT (devolucion impuestos Colombia)', date:'2026-08-07', amt:-11.55, cat:'Compras' },
-  { bank:'bac', name:'Transferencia OCT (devolucion impuestos Colombia)', date:'2026-08-06', amt:-14.17, cat:'Compras' },
-  { bank:'bac', name:'Hotel Ladera Chiriqui', date:'2026-08-08', amt:98.01, cat:'Viajes' },
-  { bank:'bac', name:'Paypal *NFLShop.com', date:'2026-08-09', amt:43.99, cat:'Compras' },
-  { bank:'bac', name:'Anthropic (Claude)', date:'2026-08-11', amt:45.0, cat:'Suscripciones' },
-  { bank:'bac', name:'Mixo SA Panam', date:'2026-08-13', amt:188.75, cat:'Compras' },
-  { bank:'bac', name:'Hotel Ladera Chiriqui', date:'2026-08-14', amt:98.01, cat:'Viajes' },
-  { bank:'bac', name:'Spotify Stockholm', date:'2026-08-17', amt:6.99, cat:'Suscripciones' },
-  { bank:'bac', name:'Anthropic Claude (suscripcion)', date:'2026-08-21', amt:20.0, cat:'Suscripciones' },
-  { bank:'bac', name:'Luxury Rentals Madrid', date:'2026-08-21', amt:887.02, cat:'Viajes' },
-];
 
+function txId(t){ return `${t.bank}|${t.date}|${t.name}|${t.amt}`; }
+let gastosOverrides = {};
+let currentPeriodKey = null;
+let currentYearKey = null;
+
+function effectiveList(list){
+  return list.map(t => {
+    const id = txId(t);
+    const cat = gastosOverrides[id] || t.cat;
+    return { ...t, cat, _id: id };
+  });
+}
 
 function summarizeGastos(list){
   const total = list.reduce((s,g)=>s+g.amt,0);
@@ -1028,16 +1562,22 @@ function renderGastosPeriod(periodo){
   document.getElementById("gastosDonut").innerHTML = paths + `<circle cx="${cx}" cy="${cy}" r="${rInner}" fill="#fff"/>`;
   document.getElementById("gastosLegend").innerHTML = cats.map(c=>`
     <div class="legend-row"><div class="lname"><span class="dot" style="background:${c.color};"></span>${c.name}</div>
-      <div class="lval num">${(c.total/total*100).toFixed(1)}%</div></div>`).join("");
+      <div class="lval num">${Math.round(c.total/total*100)}%</div></div>`).join("");
 
   const bankName = k => k==="bg" ? "BG" : "BAC";
+  const catOptions = Object.keys(gastoCatMeta);
   document.getElementById("gastosCatList").innerHTML = cats.map((c,i)=>{
     const catTx = tx ? tx.filter(t=>t.cat===c.name).sort((a,b)=> b.amt-a.amt) : null;
     const detailRows = catTx ? catTx.map(t=>`
-        <div class="posrow" style="padding:8px 0;">
+        <div class="posrow gasto-tx-row" style="padding:8px 0; align-items:flex-start;">
           <div class="left"><div><div class="name" style="font-weight:600; font-size:12.5px;">${t.name}</div>
             <div class="meta">${bankName(t.bank)} · ${t.date}</div></div></div>
-          <div class="right"><div class="mval num" style="font-size:12.5px;">${fmtMoney(t.amt)}</div></div>
+          <div class="right" style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+            <div class="mval num" style="font-size:12.5px;">${fmtMoney(t.amt)}</div>
+            <select class="gasto-cat-select" data-txid="${t._id}" style="font-size:9.5px; border-radius:8px; border:1px solid var(--line); padding:2px 4px; color:var(--ink-soft); background:#fff; max-width:110px;">
+              ${catOptions.map(cat=>`<option value="${cat}" ${cat===t.cat?"selected":""}>${cat}</option>`).join("")}
+            </select>
+          </div>
         </div>`).join("")
       : `<div class="meta" style="padding:8px 0;">No hay detalle de movimientos guardado para este período — solo el total.</div>`;
     return `
@@ -1067,6 +1607,17 @@ function renderGastosPeriod(periodo){
       chev.style.transform = open ? "rotate(0deg)" : "rotate(90deg)";
     });
   });
+
+  document.querySelectorAll(".gasto-cat-select").forEach(sel=>{
+    sel.addEventListener("click", (e)=> e.stopPropagation());
+    sel.addEventListener("change", async (e)=>{
+      e.stopPropagation();
+      const id = sel.dataset.txid;
+      gastosOverrides[id] = sel.value;
+      try { await window.storage.set("gastos-category-overrides", JSON.stringify(gastosOverrides)); } catch(err){}
+      initGastos();
+    });
+  });
 }
 
 function mergeByCat(list){
@@ -1082,60 +1633,177 @@ function mergeByCat(list){
 }
 
 async function initGastos(){
-  const thisMonthSummary = summarizeGastos(gastos);
-  const thisMonthEntry = { id: gastosMeta.id, label: gastosMeta.label, ...thisMonthSummary };
-
-  const enCursoMeta = { id: "2026-08-encurso", label: "4/8 – 21 ago 2026 (en curso)", short: "Ago (en curso)" };
-  const enCursoSummary = summarizeGastos(gastosAgostoEnCurso);
-  const enCursoEntry = { id: enCursoMeta.id, label: enCursoMeta.label, ...enCursoSummary };
-
-  let index = {};
   try {
-    const res = await window.storage.get("gastos-months-index");
-    if (res && res.value) index = JSON.parse(res.value);
-  } catch(e) { index = {}; }
+    const res = await window.storage.get("gastos-category-overrides");
+    if (res && res.value) gastosOverrides = JSON.parse(res.value);
+  } catch(e) { /* sin overrides guardados todavía */ }
 
-  index[thisMonthEntry.id] = { ...thisMonthEntry, short: gastosMeta.short };
-  index[enCursoEntry.id] = { ...enCursoEntry, short: enCursoMeta.short };
-  try {
-    await window.storage.set("gastos-months-index", JSON.stringify(index));
-  } catch(e) { /* si falla el guardado, seguimos mostrando este mes igual */ }
+  const monthIds = Object.keys(gastosMonthly).sort((a,b)=> b.localeCompare(a));
+  const effByMonth = {};
+  monthIds.forEach(mid => { effByMonth[mid] = effectiveList(gastosMonthly[mid].tx); });
+
+  // El historial completo ya vive en el código (gastosMonthly) — no hace falta acumularlo en storage.
+  // Limpiamos cualquier índice viejo guardado de versiones anteriores para que no queden tabs fantasma.
+  try { await window.storage.delete("gastos-months-index"); } catch(e) { /* no había nada guardado, o falló el borrado — no pasa nada */ }
+
+  const index = {};
+  monthIds.forEach(mid => {
+    const summary = summarizeGastos(effByMonth[mid]);
+    index[mid] = { id: mid, label: gastosMonthly[mid].label, short: gastosMonthly[mid].short, ...summary };
+  });
 
   const months = Object.values(index).sort((a,b)=> b.id.localeCompare(a.id));
+  months.forEach(m => { m.tx = effByMonth[m.id] || null; });
 
-  const rawByPeriodId = { [gastosMeta.id]: gastos, [enCursoMeta.id]: gastosAgostoEnCurso };
-  months.forEach(m => { m.tx = rawByPeriodId[m.id] || null; });
+  // Agrupar por año
+  const years = {};
+  months.forEach(m=>{
+    const y = m.id.slice(0,4);
+    if(!years[y]) years[y] = [];
+    years[y].push(m);
+  });
+  const yearKeys = Object.keys(years).sort((a,b)=>b.localeCompare(a));
 
-  const acumulado = {
-    id: "acumulado",
-    label: months.length>1 ? `${months[months.length-1].label.split("–")[0].trim()} → hoy` : "",
-    total: months.reduce((s,m)=>s+m.total,0),
-    bg: months.reduce((s,m)=>s+m.bg,0),
-    bac: months.reduce((s,m)=>s+m.bac,0),
-    byCat: mergeByCat(months),
-    tx: [].concat(...Object.values(rawByPeriodId)),
-    footnote: `Suma de ${months.length} mes${months.length>1?"es":""} cargado${months.length>1?"s":""}. Cada mes se guarda por separado — no se pisan entre sí.`,
-  };
+  function yearTotalEntry(y){
+    const ms = years[y];
+    return {
+      id: `year-${y}`, label: `Año ${y}`,
+      total: ms.reduce((s,m)=>s+m.total,0),
+      bg: ms.reduce((s,m)=>s+m.bg,0),
+      bac: ms.reduce((s,m)=>s+m.bac,0),
+      byCat: mergeByCat(ms),
+      tx: ms.every(m=>m.tx) ? [].concat(...ms.map(m=>m.tx)) : null,
+      footnote: `Total del año ${y}, sumando ${ms.length} mes${ms.length>1?"es":""} cargado${ms.length>1?"s":""}.`,
+    };
+  }
 
-  const tabs = [{ key: "acumulado", label: "Acumulado", data: acumulado }]
-    .concat(months.map(m => ({ key: m.id, label: m.short || m.id, data: {...m, footnote: `Estado de cuenta: ${m.label}. No incluye pagos a las tarjetas.`} })));
+  // Año seleccionado: el que ya estaba elegido, o el más reciente (año en curso) por defecto
+  if (!currentYearKey || !years[currentYearKey]) currentYearKey = yearKeys[0];
 
-  document.getElementById("gastosSubtabbar").innerHTML = tabs.map((t,i)=>
-    `<button class="subtab ${i===0?'active':''}" data-key="${t.key}">${t.label}</button>`
+  document.getElementById("gastosYearSelect").innerHTML = yearKeys.map(y=>
+    `<option value="${y}" ${y===currentYearKey?"selected":""}>${y}</option>`
   ).join("");
 
-  const byKey = {}; tabs.forEach(t=>byKey[t.key]=t.data);
-  renderGastosPeriod(tabs[0].data);
+  function renderYearTabs(){
+    const ms = years[currentYearKey].slice().sort((a,b)=> b.id.localeCompare(a.id));
+    const tabs = [{ key: `year-${currentYearKey}`, label: "Año completo", data: yearTotalEntry(currentYearKey) }]
+      .concat(ms.map(m => ({ key: m.id, label: m.short || m.id, data: {...m, footnote: `${m.label}. No incluye pagos a las tarjetas.`} })));
 
-  document.querySelectorAll("#gastosSubtabbar .subtab").forEach(btn=>{
-    btn.addEventListener("click", ()=>{
-      document.querySelectorAll("#gastosSubtabbar .subtab").forEach(b=>b.classList.remove("active"));
-      btn.classList.add("active");
-      renderGastosPeriod(byKey[btn.dataset.key]);
+    document.getElementById("gastosSubtabbar").innerHTML = tabs.map((t)=>
+      `<button class="subtab ${t.key===currentPeriodKey?'active':''}" data-key="${t.key}">${t.label}</button>`
+    ).join("");
+
+    const byKey = {}; tabs.forEach(t=>byKey[t.key]=t.data);
+    if (!currentPeriodKey || !byKey[currentPeriodKey]) currentPeriodKey = tabs[0].key;
+    document.querySelectorAll("#gastosSubtabbar .subtab").forEach(b=>{
+      b.classList.toggle("active", b.dataset.key === currentPeriodKey);
     });
+    renderGastosPeriod(byKey[currentPeriodKey]);
+
+    document.querySelectorAll("#gastosSubtabbar .subtab").forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        document.querySelectorAll("#gastosSubtabbar .subtab").forEach(b=>b.classList.remove("active"));
+        btn.classList.add("active");
+        currentPeriodKey = btn.dataset.key;
+        renderGastosPeriod(byKey[btn.dataset.key]);
+      });
+    });
+  }
+  renderYearTabs();
+
+  document.getElementById("gastosYearSelect").addEventListener("change", (e)=>{
+    currentYearKey = e.target.value;
+    currentPeriodKey = null; // al cambiar de año, arrancar en "Año completo" del año nuevo
+    renderYearTabs();
   });
 }
-initGastos();
+
+/* ================= PRESUPUESTO ================= */
+async function initPresupuesto(){
+  let budgets = {};
+  try {
+    const res = await window.storage.get("presupuesto-budgets");
+    if (res && res.value) budgets = JSON.parse(res.value);
+  } catch(e) { budgets = {}; }
+
+  let income = null;
+  try {
+    const res = await window.storage.get("presupuesto-income");
+    if (res && res.value) income = JSON.parse(res.value);
+  } catch(e) { income = null; }
+  if (income != null) document.getElementById("presupuestoIncomeInput").value = income;
+
+  const monthIds = Object.keys(gastosMonthly).sort((a,b)=> b.localeCompare(a));
+  const currentMonthId = monthIds[0]; // el más reciente = mes en curso
+  const enCursoEff = effectiveList(gastosMonthly[currentMonthId].tx);
+  const actualByCat = {};
+  enCursoEff.forEach(t=>{ actualByCat[t.cat] = (actualByCat[t.cat]||0) + t.amt; });
+
+  const allEff = [].concat(...monthIds.map(mid => effectiveList(gastosMonthly[mid].tx)));
+  const histByCat = {};
+  allEff.forEach(t=>{ histByCat[t.cat] = (histByCat[t.cat]||0) + t.amt; });
+  const monthsLoadedApprox = monthIds.length;
+
+  document.getElementById("presupuestoPeriodoLabel").textContent = gastosMonthly[currentMonthId].label;
+
+  function renderPresupuesto(){
+    const allCats = Object.keys(gastoCatMeta)
+      .filter(cat => actualByCat[cat] || histByCat[cat] || budgets[cat] != null)
+      .sort((a,b)=> (actualByCat[b]||0) - (actualByCat[a]||0));
+
+    let totalBudget = 0, totalActual = 0;
+
+    document.getElementById("presupuestoCatList").innerHTML = allCats.map(cat=>{
+      const meta = gastoCatMeta[cat] || {color:"#C9CFDA", icon:"❓"};
+      const actual = actualByCat[cat] || 0;
+      const suggested = Math.round((histByCat[cat]||0) / monthsLoadedApprox);
+      const budget = budgets[cat] != null ? budgets[cat] : suggested;
+      totalBudget += budget; totalActual += actual;
+      const pct = budget > 0 ? Math.min(100, (actual/budget)*100) : (actual>0?100:0);
+      const over = budget > 0 && actual > budget;
+      const barColor = over ? "var(--red)" : (pct>85 ? "var(--amber)" : "var(--teal)");
+      return `
+      <div class="card" style="margin-bottom:10px;">
+        <div class="posrow" style="border:none; padding:0 0 6px 0;">
+          <div class="left"><div class="cat-icon" style="background:${meta.color}22; font-size:16px;">${meta.icon}</div>
+            <div><div class="name">${cat}</div><div class="meta">${fmtMoney(actual)} gastado</div></div></div>
+          <div class="right">
+            <input type="number" class="num presupuesto-input" data-cat="${cat}" value="${budget}" style="width:78px; text-align:right; border:1px solid var(--line); border-radius:8px; padding:4px 6px; font-size:12.5px; font-weight:700;">
+          </div>
+        </div>
+        <div style="height:6px; border-radius:4px; background:var(--line); overflow:hidden;">
+          <div style="height:100%; width:${pct}%; background:${barColor}; border-radius:4px;"></div>
+        </div>
+        ${over ? `<div style="font-size:10.5px; color:var(--red); font-weight:700; margin-top:5px;">Te pasaste por ${fmtMoney(actual-budget)}</div>` : ""}
+      </div>`;
+    }).join("");
+
+    document.getElementById("presupuestoTotalVal").textContent = `${fmtMoney(totalActual)} de ${fmtMoney(totalBudget)}`;
+    const totalPct = totalBudget>0 ? Math.min(100, (totalActual/totalBudget)*100) : 0;
+    const totalOver = totalBudget>0 && totalActual>totalBudget;
+    const totalBar = document.getElementById("presupuestoTotalBar");
+    totalBar.style.width = totalPct + "%";
+    totalBar.style.background = totalOver ? "var(--red)" : (totalPct>85?"var(--amber)":"var(--teal)");
+
+    document.querySelectorAll(".presupuesto-input").forEach(inp=>{
+      inp.addEventListener("change", async ()=>{
+        const cat = inp.dataset.cat;
+        const val = parseFloat(inp.value) || 0;
+        budgets[cat] = val;
+        try { await window.storage.set("presupuesto-budgets", JSON.stringify(budgets)); } catch(e){}
+        renderPresupuesto();
+      });
+    });
+  }
+  renderPresupuesto();
+
+  document.getElementById("presupuestoIncomeInput").addEventListener("change", async (e)=>{
+    const val = parseFloat(e.target.value) || 0;
+    try { await window.storage.set("presupuesto-income", JSON.stringify(val)); } catch(err){}
+  });
+}
+
+initGastos().then(initPresupuesto);
 
 /* ================= HISTORIAL (persistente, solo tuyo) ================= */
 async function loadAndSaveHistory(){
